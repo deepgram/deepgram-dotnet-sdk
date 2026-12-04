@@ -113,7 +113,10 @@ public class Client(string? apiKey = null, IDeepgramClientOptions? deepgramClien
 
         VerifyOneCallBackSet(nameof(TranscribeFileCallBack), callBack, prerecordedSchema);
         if (callBack != null)
+        {
+            prerecordedSchema ??= new PreRecordedSchema();
             prerecordedSchema.CallBack = callBack;
+        }
 
         var uri = GetUri(_options, $"{UriSegments.LISTEN}");
         var result = await PostAsync<Stream, PreRecordedSchema, AsyncResponse>(uri, prerecordedSchema, source, cancellationToken, addons, headers);
@@ -142,7 +145,10 @@ public class Client(string? apiKey = null, IDeepgramClientOptions? deepgramClien
         VerifyOneCallBackSet(nameof(TranscribeUrlCallBack), callBack, prerecordedSchema);
 
         if (callBack != null)
+        {
+            prerecordedSchema ??= new PreRecordedSchema();
             prerecordedSchema.CallBack = callBack;
+        }
 
         var uri = GetUri(_options, $"{UriSegments.LISTEN}");
         var result = await PostAsync<UrlSource, PreRecordedSchema, AsyncResponse>(uri, prerecordedSchema, source, cancellationToken, addons, headers);
@@ -172,14 +178,14 @@ public class Client(string? apiKey = null, IDeepgramClientOptions? deepgramClien
     {
         Log.Debug("VerifyOneCallBackSet", $"method: {method}");
 
-        if (prerecordedSchema.CallBack == null && callBack == null)
+        if (prerecordedSchema?.CallBack == null && callBack == null)
         {
             //check if no CallBack set in either callBack parameter or AnalyzeSchema
             var exStr = $"Either provide a CallBack url or set PreRecordedSchema.CallBack.  If no CallBack needed either {nameof(TranscribeUrl)} or {nameof(TranscribeFile)}";
             Log.Error("VerifyNoCallBack", $"Exception: {exStr}");
             throw new ArgumentException(exStr);
         }
-        else if (!string.IsNullOrEmpty(prerecordedSchema.CallBack) && !string.IsNullOrEmpty(callBack))
+        else if (!string.IsNullOrEmpty(prerecordedSchema?.CallBack) && !string.IsNullOrEmpty(callBack))
         {
             //check that only one CallBack is set in either callBack parameter or AnalyzeSchema
             var exStr = "CallBack should be set in either the CallBack parameter or PreRecordedSchema.CallBack not in both.";
