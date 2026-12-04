@@ -213,17 +213,17 @@ public class DeepgramWsClientOptions : IDeepgramClientOptions, IAuthenticationHe
             Log.Debug("DeepgramWsClientOptions", $"BaseAddress: {BaseAddress}");
         }
 
-        //checks for http:// https:// http https - https:// is include to ensure it is all stripped out and correctly formatted 
-        regex = new Regex(@"\b(http:\/\/|https:\/\/|http|https)\b", RegexOptions.IgnoreCase);
+        // Strip leading http:// or https:// scheme prefix so BaseAddress can be normalized to wss://
+        regex = new Regex(@"^https?:\/\/", RegexOptions.IgnoreCase);
         if (regex.IsMatch(BaseAddress))
         {
             Log.Information("DeepgramWsClientOptions", $"BaseAddress contains HTTP(s) protocol. Remove: {BaseAddress}");
-            BaseAddress = BaseAddress.Substring(BaseAddress.IndexOf("/") + 2);
+            BaseAddress = regex.Replace(BaseAddress, "", 1);
             Log.Debug("DeepgramWsClientOptions", $"BaseAddress: {BaseAddress}");
         }
 
-        //checks for ws:// wss:// ws wss - wss:// is include to ensure it is all stripped out and correctly formatted
-        regex = new Regex(@"\b(ws:\/\/|wss:\/\/|ws|wss)\b", RegexOptions.IgnoreCase);
+        // Ensure BaseAddress starts with a ws:// or wss:// scheme prefix
+        regex = new Regex(@"^wss?:\/\/", RegexOptions.IgnoreCase);
         if (!regex.IsMatch(BaseAddress))
         {
             Log.Information("DeepgramWsClientOptions", $"BaseAddress does not contain protocol: {BaseAddress}");
