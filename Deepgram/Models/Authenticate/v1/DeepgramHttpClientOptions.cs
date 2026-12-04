@@ -196,8 +196,8 @@ public class DeepgramHttpClientOptions : IDeepgramClientOptions, IAuthentication
             Log.Debug("DeepgramHttpClientOptions", $"BaseAddress: {BaseAddress}");
         }
 
-        //checks for http:// https:// http https - https:// is include to ensure it is all stripped out and correctly formatted 
-        regex = new Regex(@"\b(http:\/\/|https:\/\/|http|https)\b", RegexOptions.IgnoreCase);
+        // Ensure BaseAddress starts with an http:// or https:// scheme prefix
+        regex = new Regex(@"^https?:\/\/", RegexOptions.IgnoreCase);
         if (!regex.IsMatch(BaseAddress))
         {
             Log.Information("DeepgramHttpClientOptions", $"BaseAddress contains no protocol: {BaseAddress}");
