@@ -4,6 +4,7 @@
 
 using Deepgram.Models.Authenticate.v1;
 using Deepgram.Models.Manage.v1;
+using Deepgram.Utilities;
 using Deepgram.Clients.Interfaces.v1;
 using Deepgram.Abstractions.v1;
 
@@ -288,7 +289,7 @@ public class Client(string? apiKey = null, IDeepgramClientOptions? deepgramClien
         var result = await PostAsync<KeySchema, KeyResponse>(uri, keySchema, cancellationToken, addons, headers);
 
         Log.Information("CreateKey", $"{uri} Succeeded");
-        Log.Debug("CreateKey", $"result: {result}");
+        Log.Debug("CreateKey", $"result: {LogRedactionUtil.SerializeRedacted(result)}");
         Log.Verbose("ManageClient.CreateKey", "LEAVE");
 
         return result;

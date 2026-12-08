@@ -6,6 +6,7 @@ using Deepgram.Models.Authenticate.v1;
 using Deepgram.Models.Auth.v1;
 using Deepgram.Clients.Interfaces.v1;
 using Deepgram.Abstractions.v1;
+using Deepgram.Utilities;
 
 namespace Deepgram.Clients.Auth.v1;
 
@@ -30,7 +31,7 @@ public class Client(string? apiKey = null, IDeepgramClientOptions? deepgramClien
         var result = await PostAsync<object, GrantTokenResponse>(uri, null, cancellationToken, addons, headers);
 
         Log.Information("GrantToken", $"{uri} Succeeded");
-        Log.Debug("GrantToken", $"result: {result}");
+        Log.Debug("GrantToken", $"result: {LogRedactionUtil.SerializeRedacted(result)}");
         Log.Verbose("AuthClient.GrantToken", "LEAVE");
 
         return result;
@@ -59,7 +60,7 @@ public class Client(string? apiKey = null, IDeepgramClientOptions? deepgramClien
         var result = await PostAsync<GrantTokenSchema, GrantTokenResponse>(uri, grantTokenSchema, cancellationToken, addons, headers);
 
         Log.Information("GrantToken", $"{uri} Succeeded");
-        Log.Debug("GrantToken", $"result: {result}");
+        Log.Debug("GrantToken", $"result: {LogRedactionUtil.SerializeRedacted(result)}");
         Log.Verbose("AuthClient.GrantToken", "LEAVE");
 
         return result;
