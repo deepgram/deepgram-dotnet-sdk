@@ -33,6 +33,16 @@ public record ConnectedResponse
     public int? SequenceId { get; set; }
 
     /// <summary>
+    /// The models serving this request. When you request a bare model name such as
+    /// "flux-general-en", this can report the exact model that served the stream.
+    /// Null when the server sends no model information; older self-hosted servers do
+    /// not send it.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [JsonPropertyName("model_info")]
+    public List<FluxModelInfo>? ModelInfo { get; set; }
+
+    /// <summary>
     /// Override ToString method to serialize the object
     /// </summary>
     public override string ToString()

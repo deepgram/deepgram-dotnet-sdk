@@ -51,7 +51,8 @@ public record ConfigureSuccessResponse
     public List<string>? Keyterms { get; set; }
 
     /// <summary>
-    /// The currently active language hints. Only applicable to the flux-general-multi model.
+    /// The currently active language hints. Only applicable to the flux-general-multi model
+    /// and its versioned names.
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     [JsonPropertyName("language_hints")]

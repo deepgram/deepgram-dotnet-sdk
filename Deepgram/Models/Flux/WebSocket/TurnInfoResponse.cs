@@ -114,7 +114,8 @@ public record TurnInfoResponse
 
     /// <summary>
     /// Detected languages sorted by descending frequency. Only present when the
-    /// flux-general-multi model detects languages in the audio.
+    /// multilingual model (flux-general-multi or one of its versioned names) detects
+    /// languages in the audio.
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     [JsonPropertyName("languages")]
@@ -122,7 +123,7 @@ public record TurnInfoResponse
 
     /// <summary>
     /// The language hints that were supplied for this turn. Only present when language hints
-    /// are configured (flux-general-multi model).
+    /// are configured (flux-general-multi or one of its versioned names).
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     [JsonPropertyName("languages_hinted")]
