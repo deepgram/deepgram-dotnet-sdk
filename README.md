@@ -502,6 +502,24 @@ Audio sent while the client is disconnected can stay queued and be sent on the n
 
 [See the Examples for more info](./examples/speech-to-text/websocket/flux/) - including a [bring-your-own-turn-detection version](./examples/speech-to-text/websocket/flux-force-end-turn/) and a [raw WebSocket version](./examples/speech-to-text/websocket/flux-raw/) that uses no SDK at all.
 
+### Model versions and `model_info`
+
+`FluxSchema.Model` is a plain string sent unchanged. A bare name (`flux-general-en`, `flux-general-multi`) uses the current default version; a versioned name such as `flux-general-en-v1.5` or `flux-general-multi-v1.5` pins an exact model. `Keyterm` and `LanguageHint` work the same way with a versioned name, and `LanguageHint` applies to `flux-general-multi` and its versioned names.
+
+The `Connected` message can report the model that served the stream:
+
+```csharp
+await fluxClient.Subscribe(new EventHandler<ConnectedResponse>((sender, e) =>
+{
+    foreach (var model in e.ModelInfo ?? new List<FluxModelInfo>())
+    {
+        Console.WriteLine($"Serving model: {model.Name} ({model.Uuid})");
+    }
+}));
+```
+
+`ModelInfo` is null when the server sends no model information; older self-hosted servers do not send it.
+
 ### `SendForceEndTurn` availability (7.1.0)
 
 `SendForceEndTurn` shipped in 7.1.0 (it is not in 7.0.0).
