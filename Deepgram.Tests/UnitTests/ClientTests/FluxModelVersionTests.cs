@@ -49,6 +49,30 @@ public class FluxModelVersionTests
     }
 
     [Test]
+    public async Task SendConfigure_Should_Send_Exact_Keyterms_And_Language_Hints_Frame()
+    {
+        var options = new DeepgramWsClientOptions(new Faker().Random.Guid().ToString()) { OnPrem = true };
+        var client = Substitute.For<Client>(options.ApiKey, options);
+        byte[]? sent = null;
+        client.When(x => x.SendMessageImmediately(Arg.Any<byte[]>(), Arg.Any<int>(), Arg.Any<CancellationTokenSource>()))
+              .DoNotCallBase();
+        client.When(x => x.SendMessageImmediately(Arg.Any<byte[]>(), Arg.Any<int>(), Arg.Any<CancellationTokenSource>()))
+              .Do(call => sent = call.Arg<byte[]>());
+
+        await client.SendConfigure(new ConfigureSchema
+        {
+            Keyterms = new List<string> { "Deepgram", "customer service" },
+            LanguageHints = new List<string> { "en", "es" },
+        });
+
+        sent.Should().NotBeNull();
+        // The client sends indented JSON; compact it (whitespace only, key order and values
+        // unchanged) so the assertion does not depend on the platform's line endings.
+        Compact(sent!).Should().Be(
+            "{\"type\":\"Configure\",\"keyterms\":[\"Deepgram\",\"customer service\"],\"language_hints\":[\"en\",\"es\"]}");
+    }
+
+    [Test]
     public void ConnectedResponse_Should_Parse_Model_Info()
     {
         var json = $"{{\"type\":\"Connected\",\"request_id\":\"{RequestId}\",\"sequence_id\":0," +
@@ -110,5 +134,19 @@ public class FluxModelVersionTests
         received[0].ModelInfo.Should().ContainSingle()
             .Which.Name.Should().Be("flux-general-multi-v1.5");
         received[1].ModelInfo.Should().BeNull();
+    }
+
+    private static string Compact(byte[] json)
+    {
+        using var doc = JsonDocument.Parse(json);
+        using var stream = new MemoryStream();
+        using (var writer = new Utf8JsonWriter(stream, new JsonWriterOptions
+        {
+            Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+        }))
+        {
+            doc.WriteTo(writer);
+        }
+        return Encoding.UTF8.GetString(stream.ToArray());
     }
 }
