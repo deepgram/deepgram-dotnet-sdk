@@ -7,11 +7,15 @@ SDK changes do not automatically reach C#. Use this document to keep the public
 ## Baseline
 
 - **API definitions:** `deepgram/deepgram-docs`
-- **Reviewed spec snapshot:** `229defd4c32f220af07902c24efca5e94b4c47a4`
-  (`2026-11-10`)
+- **Reviewed spec snapshot:** `5281babfe307b4f0ed655f8460a5a46f1e3ed26b`
+  (`2026-12-07`), pre-merge, PR #1415; re-pin after merge. The previous reviewed
+  snapshot was `229defd4c32f220af07902c24efca5e94b4c47a4` (`2026-11-10`).
 - **.NET SDK baseline:** `7.5.1`
-- **Generated SDKs reviewed against the same snapshot:** Java `0.11.5`,
-  JavaScript `5.20.0`, and Python `7.19.0`
+- **Generated SDKs reviewed against the previous snapshot:** Java `0.11.5`,
+  JavaScript `5.20.0`, and Python `7.19.0`. The generated SDKs have not been
+  regenerated for the PR #1415 snapshot, so its Flux STT rows were reviewed
+  against the specification alone; recheck them against generator output when
+  it exists.
 
 `deepgram-docs` can receive content-only changes after this commit. Before
 treating an update as an SDK change, inspect the diff under
@@ -29,6 +33,10 @@ files.
 | Flux STT connection `redact_usage` | `FluxSchema` | Supported | Lowercase `/v2/listen` query serialization plus a gated live Flux session. |
 | Flux STT Configure `redact_usage` | `ConfigureSchema` | Supported | Configure-frame serialization and a gated live ConfigureSuccess assertion. |
 | Flux STT `Warning` message | `WarningResponse`, `IFluxWarningClient` | Supported | Spec-shape deserialization, subscriber dispatch, Unhandled fallback without a subscriber, and a gated live `FORCE_END_TURN_NO_ACTIVE_TURN` warning. |
+| Flux STT versioned model names (`flux-general-en-v1.0`, `flux-general-en-v1.5`, `flux-general-multi-v1.0`, `flux-general-multi-v1.5`) | `FluxSchema.Model` (plain string) | Supported | Exact `/v2/listen` query for bare, versioned, and unrecognized names (`FluxModelVersionTests`). |
+| Flux STT `Connected` `model_info` | `ConnectedResponse.ModelInfo`, `FluxModelInfo` | Supported | Parse and dispatch with and without `model_info`; absent stays null and omitted on re-serialization (`FluxModelVersionTests`). |
+| Flux STT connection `keyterm` and `language_hint` with a versioned multilingual model | `FluxSchema` | Supported | Exact repeated-query serialization with `flux-general-multi-v1.5` (`FluxModelVersionTests`). |
+| Flux STT Configure `keyterms` and `language_hints` | `ConfigureSchema`, `ConfigureSuccessResponse`, `TurnInfoResponse.LanguagesHinted` | Supported | Exact Configure frame (`FluxModelVersionTests`) and Configure API-shape serialization (`FluxClientTests`). |
 | Flux TTS REST `normalize_volume` | `Models/Flux/Speak/REST/SpeakSchema` | Supported | Lowercase URL serialization, omission when unset, and a gated live batch request. |
 | Flux TTS WebSocket `normalize_volume` | `Models/Flux/Speak/WebSocket/SpeakSchema` | Supported | Lowercase connection-query serialization, omission when unset, and a gated live stream. |
 | Voice Agent Think Live settings | `Agent`, typed provider models | Supported | Full payload serialization plus a gated SettingsApplied integration test. |
@@ -43,7 +51,13 @@ files.
 
 The expanded Flux TTS voice roster is not listed as a gap. The .NET SDK accepts
 model names as strings, so newly listed server models work without a generated
-enum update.
+enum update. The same applies to versioned Flux STT model names: the SDK sends
+`FluxSchema.Model` unchanged and does not validate it.
+
+Flux STT `model_info` is nullable because the specification does not list it as
+required and older self-hosted servers do not send it. Whether it becomes
+required, and how a retired `-v1.0` model name behaves, are open; the SDK makes
+no assumption about either.
 
 `Deepgram.Tests/Fixtures/ApiParity/current-contract.json` records each supported
 public field and wire name in this matrix. `ApiSpecParityContractTests` runs in
