@@ -53,7 +53,7 @@ changed.
 | Think models catalog `nvidia` and `deepgram` variants, discriminated on `provider` (#1427, #1435) | `AgentThinkModelsResponse`, `AgentThinkModel` (`id`, `name`, `provider` as strings) | Supported, no test yet | Every variant has the same three fields, so the flat model reads them. Add a fixture case in `AgentCatalogClientTests` with `nvidia` and `deepgram` entries. |
 | Voice Agent Deepgram speak provider, `version: v2` and `flux-*` voices (#1414) | `DeepgramSpeakProvider` (`Version`, `Model` as strings) | Supported | Model names are strings, so new voices need no change. Add one serialization case for `version: v2` with a `flux-*` model. |
 | `think.endpoint` rules (#1427) | `Endpoint` (`URL`, `Headers` nullable) | Supported | Wire shape unchanged. The server now rejects a `deepgram` provider that has an endpoint (`INVALID_SETTINGS`), and `headers` is optional. Document this in the examples, no model change. |
-| `UpdatePrompt` appends to the current system prompt (#1308) | `UpdatePromptSchema` | Supported | Wire shape unchanged. Description-only change. Check README and `docs/codedocs` wording before claiming it replaces the prompt. |
+| `UpdatePrompt` appends to the current system prompt (#1308) | `AgentUpdatePromptSchema` | Supported | Wire shape unchanged. Description-only change. Check README and `docs/codedocs` wording before claiming it replaces the prompt. |
 
 ### Open gaps from the full spec audit (2026-12-08)
 
@@ -65,12 +65,17 @@ matrix above.
 
 | API surface | SDK model or client | Status | Required regression coverage |
 | --- | --- | --- | --- |
-| Voice Agent `InjectAgentMessage` field name and `behavior` | `InjectAgentMessageSchema` sends `content`; the spec field is `message`. No `behavior`. | **Pending** | The live Voice Agent accepts both `content` and `message` (tested 2026-12-08), so this is off-spec but not broken. Add `message` and `behavior` (`default`, `queue`, `interrupt`), decide whether `content` stays as an obsolete alias, and assert the exact frame. |
 | Voice Agent dynamic filler (`InjectAgentMessage` with `is_dynamic: true`, `behavior`) and the `DYNAMIC_FILLER_UNAVAILABLE` error | None | **Pending** | New schema plus extension method, exact-frame test, typed error dispatch, and a gated test that needs `agent.think_live`. |
 | `/v1/listen` WebSocket `ConfigureSuccess` and `ConfigureFailure` | `Models/Listen/v2/WebSocket` has `ConfigureSchema` only | **Pending** | Response models, dispatch through the typed events, and a gated live Configure round trip. |
 | Flux STT (`/v2/listen`) `Warning` message | None. `ErrorResponse` covers `FatalError` only. | **Pending** | Response model with `code`, `description`, `request_id` and `sequence_id`, typed dispatch, and a forward-compat test with no subscriber. |
 | `/v1/speak` WebSocket `speed` and `mip_opt_out` query parameters | `Models/Speak/v1/WebSocket/SpeakSchema.cs` | **Pending** | Exact connection-query serialization, omission when unset, and a gated live stream. |
-| Self-hosted distribution credentials route | `Clients/SelfHosted/v1/Client.cs` uses `onprem/distribution/credentials`, which is not in the spec. `DistributionCredentialsClient` uses `self-hosted/distribution/credentials`. | **Pending** | Decide which client is canonical, mark the other obsolete, and assert the request URI for every method. |
+
+Checked and not gaps: `AgentInjectAgentMessageSchema` (the type
+`SendInjectAgentMessage` accepts) already sends `message` and `behavior`; the
+older `InjectAgentMessageSchema` that sends `content` is not referenced by any
+client. `ClientFactory.CreateSelfHostedClient` is already `[Obsolete]` and
+points to the client that uses the spec route
+`self-hosted/distribution/credentials`.
 
 The expanded Flux TTS voice roster is not listed as a gap. The .NET SDK accepts
 model names as strings, so newly listed server models work without a generated
