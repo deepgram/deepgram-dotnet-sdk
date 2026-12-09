@@ -12,7 +12,7 @@ SDK changes do not automatically reach C#. Use this document to keep the public
 - **Previous snapshot:** `229defd4c32f220af07902c24efca5e94b4c47a4`
   (`2026-11-10`). The 14 rows below were implemented against it, and the
   snapshot-to-snapshot diff is recorded under "Spec changes since 229defd".
-- **.NET SDK baseline:** `7.7.0` (`main` at `bc2cc6c`)
+- **.NET SDK baseline:** `7.7.0` plus unreleased `main` (verified at `9d63d72`; tag `7.7.0` is `4c98eb9`)
 - **Generated SDKs:** reviewed against `229defd` only (Java `0.11.5`,
   JavaScript `5.20.0`, Python `7.19.0`). They have not been re-reviewed against
   `ecef023aa`.
@@ -49,10 +49,10 @@ changed.
 
 | API surface | SDK model or client | Status | Required regression coverage |
 | --- | --- | --- | --- |
-| Voice Agent NVIDIA Think provider (`type: nvidia`, #1427) | None. There is no `NvidiaThinkProvider` in `Models/Agent/v2/WebSocket/Providers/`. | **Pending** | New record with `type`, `version`, `model`, `temperature`, `reasoning_mode`, a `GroqThinkProvider`-style omit-when-null serialization test, and a gated SettingsApplied test. |
+| Voice Agent NVIDIA Think provider (`type: nvidia`, #1308) | No typed model: there is no `NvidiaThinkProvider` in `Models/Agent/v2/WebSocket/Providers/`. `Think.Provider` is `dynamic`, so an ad hoc object with `type: nvidia` can be sent today. | **Pending** | New record with `type`, `version`, `model`, `temperature`, `reasoning_mode`, a `GroqThinkProvider`-style omit-when-null serialization test, and a gated SettingsApplied test. |
 | Think models catalog `nvidia` and `deepgram` variants, discriminated on `provider` (#1427, #1435) | `AgentThinkModelsResponse`, `AgentThinkModel` (`id`, `name`, `provider` as strings) | Supported, no test yet | Every variant has the same three fields, so the flat model reads them. Add a fixture case in `AgentCatalogClientTests` with `nvidia` and `deepgram` entries. |
-| Voice Agent Deepgram speak provider, `version: v2` and `flux-*` voices (#1414) | `DeepgramSpeakProvider` (`Version`, `Model` as strings) | Supported | Model names are strings, so new voices need no change. Add one serialization case for `version: v2` with a `flux-*` model. |
-| `think.endpoint` rules (#1427) | `Endpoint` (`URL`, `Headers` nullable) | Supported | Wire shape unchanged. The server now rejects a `deepgram` provider that has an endpoint (`INVALID_SETTINGS`), and `headers` is optional. Document this in the examples, no model change. |
+| Voice Agent Deepgram speak provider, more `flux-*` voices (#1414; `version: v2` and `flux-*` voices already existed at `229defd`) | `DeepgramSpeakProvider` (`Version`, `Model` as strings) | Supported | Model names are strings, so new voices need no change. Add one serialization case for `version: v2` with a `flux-*` model. |
+| `think.endpoint` rules (#1308) | `Endpoint` (`URL`, `Headers` nullable) | Supported | Wire shape unchanged. The server now rejects a `deepgram` provider that has an endpoint (`INVALID_SETTINGS`), and `headers` is optional. Document this in the examples, no model change. |
 | `UpdatePrompt` appends to the current system prompt (#1308) | `AgentUpdatePromptSchema` | Supported | Wire shape unchanged. Description-only change. Check README and `docs/codedocs` wording before claiming it replaces the prompt. |
 
 ### Open gaps from the full spec audit (2026-12-08)
@@ -65,7 +65,7 @@ matrix above.
 
 | API surface | SDK model or client | Status | Required regression coverage |
 | --- | --- | --- | --- |
-| Voice Agent dynamic filler (`InjectAgentMessage` with `is_dynamic: true`, `behavior`) and the `DYNAMIC_FILLER_UNAVAILABLE` error | None | **Pending** | New schema plus extension method, exact-frame test, typed error dispatch, and a gated test that needs `agent.think_live`. |
+| Voice Agent dynamic filler (`InjectAgentMessage` with `is_dynamic: true`, `behavior`) and the `DYNAMIC_FILLER_UNAVAILABLE` warning | None. `SendInjectAgentMessage` throws `ArgumentException` when `Message` is blank, so a dynamic frame (no `message`) cannot be sent today. | **Pending** | New schema with `is_dynamic` and `behavior`, a separate send path that skips the `Message` check, an exact-frame test, a check that the existing `AgentWarningResponse` surfaces `DYNAMIC_FILLER_UNAVAILABLE`, and a gated test that needs `agent.think_live`. |
 | `/v1/listen` WebSocket `ConfigureSuccess` and `ConfigureFailure` | `Models/Listen/v2/WebSocket` has `ConfigureSchema` only | **Pending** | Response models, dispatch through the typed events, and a gated live Configure round trip. |
 | Flux STT (`/v2/listen`) `Warning` message | None. `ErrorResponse` covers `FatalError` only. | **Pending** | Response model with `code`, `description`, `request_id` and `sequence_id`, typed dispatch, and a forward-compat test with no subscriber. |
 
