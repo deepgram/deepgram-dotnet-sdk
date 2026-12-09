@@ -177,14 +177,20 @@ public class ListenV1ConfigureTests
     {
         await using var server = new ConfigureResponseServer(
             """{"type":"ConfigureSuccess","request_id":"req-1","keyterms":["Deepgram"]}""",
-            """{"type":"ConfigureFailure","request_id":"req-2","code":"CONFIGURE_KEYTERM_LIMIT_EXCEEDED","description":"too many"}""");
+            """{"type":"ConfigureFailure","request_id":"req-2","code":"CONFIGURE_KEYTERM_LIMIT_EXCEEDED","description":"too many"}""",
+            """{"type":"Sentinel"}""");
         IListenConfigureClient client = new ListenWebSocketClient("test-api-key", server.Options);
         var success = new TaskCompletionSource<ConfigureSuccessResponse>(TaskCreationOptions.RunContinuationsAsynchronously);
         var failure = new TaskCompletionSource<ConfigureFailureResponse>(TaskCreationOptions.RunContinuationsAsynchronously);
         var unhandled = new List<string>();
+        var sentinel = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         await client.Subscribe(new EventHandler<ConfigureSuccessResponse>((_, e) => success.TrySetResult(e)));
         await client.Subscribe(new EventHandler<ConfigureFailureResponse>((_, e) => failure.TrySetResult(e)));
-        await client.Subscribe(new EventHandler<UnhandledResponse>((_, e) => { lock (unhandled) { unhandled.Add(e.Raw ?? string.Empty); } }));
+        await client.Subscribe(new EventHandler<UnhandledResponse>((_, e) =>
+        {
+            lock (unhandled) { unhandled.Add(e.Raw ?? string.Empty); }
+            if ((e.Raw ?? string.Empty).Contains("Sentinel")) { sentinel.TrySetResult(true); }
+        }));
 
         try
         {
@@ -192,13 +198,58 @@ public class ListenV1ConfigureTests
 
             var s = await success.Task.WaitAsync(TimeSpan.FromSeconds(10));
             var f = await failure.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            // Frames are processed in order, so once the trailing sentinel reaches Unhandled,
+            // any double delivery of the two frames before it would already be recorded.
+            await sentinel.Task.WaitAsync(TimeSpan.FromSeconds(10));
             using (new AssertionScope())
             {
                 s.RequestId.Should().Be("req-1");
                 s.Keyterms.Should().Equal("Deepgram");
                 f.RequestId.Should().Be("req-2");
                 f.Code.Should().Be(ConfigureFailureCodes.KeytermLimitExceeded);
-                unhandled.Should().BeEmpty("a subscribed response type must not also arrive as Unhandled");
+                lock (unhandled)
+                {
+                    unhandled.Should().ContainSingle("a subscribed response type must not also arrive as Unhandled")
+                        .Which.Should().Contain("Sentinel");
+                }
+            }
+        }
+        finally
+        {
+            await client.Stop();
+        }
+    }
+
+    [Test]
+    public async Task Client_Should_Send_Only_The_Unsubscribed_Configure_Response_To_Unhandled()
+    {
+        await using var server = new ConfigureResponseServer(
+            """{"type":"ConfigureSuccess","request_id":"req-1"}""",
+            """{"type":"ConfigureFailure","request_id":"req-2","code":"CONFIGURE_INTERNAL_ERROR","description":"boom"}""",
+            """{"type":"Sentinel"}""");
+        IListenConfigureClient client = new ListenWebSocketClient("test-api-key", server.Options);
+        var success = new TaskCompletionSource<ConfigureSuccessResponse>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var unhandled = new List<string>();
+        var sentinel = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        await client.Subscribe(new EventHandler<ConfigureSuccessResponse>((_, e) => success.TrySetResult(e)));
+        await client.Subscribe(new EventHandler<UnhandledResponse>((_, e) =>
+        {
+            lock (unhandled) { unhandled.Add(e.Raw ?? string.Empty); }
+            if ((e.Raw ?? string.Empty).Contains("Sentinel")) { sentinel.TrySetResult(true); }
+        }));
+
+        try
+        {
+            (await client.Connect(new LiveSchema { Model = "nova-3" })).Should().BeTrue();
+
+            await success.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            await sentinel.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            lock (unhandled)
+            {
+                unhandled.Should().HaveCount(2);
+                unhandled[0].Should().Contain("ConfigureFailure");
+                unhandled[1].Should().Contain("Sentinel");
+                unhandled.Should().NotContain(u => u.Contains("ConfigureSuccess"));
             }
         }
         finally

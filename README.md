@@ -288,8 +288,8 @@ await liveClient.Connect(liveSchema);
 // active list; an empty list clears it. Keep each update under 500 tokens; the server rejects an
 // over-limit update with ConfigureFailure code CONFIGURE_KEYTERM_LIMIT_EXCEEDED. The server answers
 // every Configure with ConfigureSuccess or ConfigureFailure. Subscribe to both on a client from
-// ClientFactory.CreateListenConfigureClient (IListenConfigureClient); with no subscriber they arrive
-// as Unhandled. Details: https://developers.deepgram.com/docs/configure
+// ClientFactory.CreateListenConfigureClient (IListenConfigureClient), or cast the client from
+// CreateListenWebSocketClient to IListenConfigureClient; with no subscriber they arrive as Unhandled. Details: https://developers.deepgram.com/docs/configure
 await liveClient.SendConfigure(new ConfigureSchema
 {
     Keyterms = new List<string> { "Deepgram" },
