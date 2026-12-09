@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: MIT
 
 using Deepgram.Abstractions.v2;
+using Deepgram.Utilities;
 using Deepgram.Models.Authenticate.v1;
 using Deepgram.Models.Agent.v2.WebSocket;
 using Common = Deepgram.Models.Common.v2.WebSocket;
@@ -1359,7 +1360,7 @@ public class Client : AbstractWebSocketClient, IAgentProtocolClient
         Log.Debug("GetUri", $"baseAddress: {baseAddress}");
 
         // if the base address has an v1, v2, etc remove it from the URI
-        Regex regex = new Regex(@"\b(\/v[0-9]+)\b", RegexOptions.IgnoreCase);
+        Regex regex = UriPatterns.ApiVersionSegment;
         if (regex.IsMatch(baseAddress))
         {
             Log.Information("GetUri", $"BaseAddress contains API version: {baseAddress}");

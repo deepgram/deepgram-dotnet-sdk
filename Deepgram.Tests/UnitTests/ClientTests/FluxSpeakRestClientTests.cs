@@ -54,6 +54,16 @@ public class FluxSpeakRestClientTests
         uri.Should().Be("https://example.com/v2/speak");
         uri.Should().NotContain("/v3");
     }
+
+    [Test]
+    public void GetUri_With_Version_Lookalike_Path_Should_Keep_Path()
+    {
+        var options = new DeepgramHttpClientOptions(_apiKey, "https://example.com/v2-proxy") { OnPrem = true };
+
+        var uri = Client.GetUri(options);
+
+        uri.Should().Be("https://example.com/v2-proxy/v2/speak");
+    }
     #endregion
 
     #region Request shape (URL + query params + body)

@@ -70,6 +70,17 @@ public class FluxClientTests
     }
 
     [Test]
+    public void GetUri_With_Version_Lookalike_Path_Should_Keep_Path()
+    {
+        var options = new DeepgramWsClientOptions(_apiKey, "example.com/v2-proxy") { OnPrem = true };
+        var schema = new FluxSchema { Model = "flux-general-en" };
+
+        var uri = Client.GetUri(options, schema);
+
+        uri.ToString().Should().StartWith("wss://example.com/v2-proxy/v2/listen?");
+    }
+
+    [Test]
     public void Connect_Without_Model_Should_Throw_DeepgramException()
     {
         var client = new FluxWebSocketClient(_apiKey, _options);

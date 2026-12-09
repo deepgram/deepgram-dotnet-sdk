@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: MIT
 
 using System.Globalization;
+using Deepgram.Utilities;
 
 using Deepgram.Abstractions.v2;
 using Deepgram.Models.Authenticate.v1;
@@ -1017,7 +1018,7 @@ public class Client : AbstractWebSocketClient, IFluxSpeakWebSocketClient
 
         // If the base address carries an API version (the SDK default appends /v1), remove it.
         // Flux TTS lives on /v2/speak; the version is part of UriSegments.SPEAK_V2.
-        Regex regex = new Regex(@"\b(\/v[0-9]+)\b", RegexOptions.IgnoreCase);
+        Regex regex = UriPatterns.ApiVersionSegment;
         if (regex.IsMatch(baseAddress))
         {
             Log.Information("GetUri", $"BaseAddress contains API version: {baseAddress}");

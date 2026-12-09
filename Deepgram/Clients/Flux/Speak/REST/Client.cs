@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: MIT
 
 using Deepgram.Abstractions.v2;
+using Deepgram.Utilities;
 using Deepgram.Clients.Interfaces.v2;
 using Deepgram.Models.Authenticate.v1;
 using Deepgram.Models.Flux.Speak.REST;
@@ -165,7 +166,7 @@ public class Client(string? apiKey = null, IDeepgramClientOptions? deepgramClien
     {
         var baseAddress = options.BaseAddress;
 
-        Regex regex = new Regex(@"\b(\/v[0-9]+)\b", RegexOptions.IgnoreCase);
+        Regex regex = UriPatterns.ApiVersionSegment;
         if (regex.IsMatch(baseAddress))
         {
             Log.Information("GetUri", $"BaseAddress contains API version: {baseAddress}");

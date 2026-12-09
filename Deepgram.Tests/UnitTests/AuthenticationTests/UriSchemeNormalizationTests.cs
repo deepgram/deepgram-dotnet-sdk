@@ -55,4 +55,39 @@ public class UriSchemeNormalizationTests
 
         result.Should().Be(expectedUrl);
     }
+
+    [TestCase(" https://onprem.local:8080", "https://onprem.local:8080/v1")]
+    [TestCase("  onprem.local:8080  ", "https://onprem.local:8080/v1")]
+    [TestCase("api.internal/v2-proxy", "https://api.internal/v2-proxy/v1")]
+    [TestCase("https://v2.internal", "https://v2.internal/v1")]
+    [TestCase("https://api.internal/v2", "https://api.internal/v2")]
+    public void HttpClientOptions_Tolerates_Whitespace_And_Only_Matches_Version_Path_Segments(string inputBaseAddress, string expectedBaseAddress)
+    {
+        var options = new DeepgramHttpClientOptions("test_key", baseAddress: inputBaseAddress);
+
+        options.BaseAddress.Should().Be(expectedBaseAddress);
+    }
+
+    [TestCase(" https://onprem.local:8080", "wss://onprem.local:8080/v1")]
+    [TestCase(" ws://onprem.local:8080 ", "ws://onprem.local:8080/v1")]
+    [TestCase("api.internal/v2-proxy", "wss://api.internal/v2-proxy/v1")]
+    [TestCase("wss://v2.internal", "wss://v2.internal/v1")]
+    [TestCase("wss://api.internal/v2", "wss://api.internal/v2")]
+    public void WsClientOptions_Tolerates_Whitespace_And_Only_Matches_Version_Path_Segments(string inputBaseAddress, string expectedBaseAddress)
+    {
+        var options = new DeepgramWsClientOptions("test_key", baseAddress: inputBaseAddress);
+
+        options.BaseAddress.Should().Be(expectedBaseAddress);
+    }
+
+    [TestCase(" https://deepgram-http.internal:8080/v1/listen", "https://deepgram-http.internal:8080/v1/listen?paragraphs=true")]
+    [TestCase("  deepgram.internal/v1/listen ", "https://deepgram.internal/v1/listen?paragraphs=true")]
+    public void QueryParameterUtil_FormatURL_Tolerates_Whitespace(string inputUriSegment, string expectedUrl)
+    {
+        var schema = new PreRecordedSchema { Paragraphs = true };
+
+        var result = QueryParameterUtil.FormatURL(inputUriSegment, schema);
+
+        result.Should().Be(expectedUrl);
+    }
 }

@@ -17,6 +17,9 @@ internal static class QueryParameterUtil
     /// </summary>
     public static string FormatURL<S>(string uriSegment, S? parameter, Dictionary<string, string>? addons = null)
     {
+        // Surrounding whitespace is tolerated, as it was before the scheme check was anchored
+        uriSegment = uriSegment.Trim();
+
         // Ensure uriSegment starts with an http:// or https:// scheme prefix
         Regex regex = new Regex(@"^https?:\/\/", RegexOptions.IgnoreCase);
         if (!regex.IsMatch(uriSegment))
