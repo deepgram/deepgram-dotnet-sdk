@@ -33,6 +33,7 @@ internal static class LogRedactionUtil
         "api_key",
         "apikey",
         "x-api-key",
+        "key",
         "token",
         "authorization",
         "password",
