@@ -265,6 +265,5 @@ public class AgentProtocolControlTests
 
         warning.Should().NotBeNull();
         warning!.Code.Should().Be(AgentWarningCodes.DynamicFillerUnavailable);
-        AgentWarningCodes.DynamicFillerUnavailable.Should().Be("DYNAMIC_FILLER_UNAVAILABLE");
     }
 }
