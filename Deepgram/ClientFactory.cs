@@ -125,6 +125,18 @@ public static class ClientFactory
     }
 
     /// <summary>
+    /// Create a new ListenWebSocketClient that can also subscribe to the ConfigureSuccess and
+    /// ConfigureFailure responses to <c>SendConfigure</c>
+    /// </summary>
+    /// <param name="apiKey"></param>
+    /// <param name="options"></param>
+    /// <returns></returns>
+    public static V2.IListenConfigureClient CreateListenConfigureClient(string apiKey = "", DeepgramWsClientOptions? options = null)
+    {
+        return new ListenWebSocketClient(apiKey, options);
+    }
+
+    /// <summary>
     /// Create a new AuthClient
     /// </summary>
     /// <param name="apiKey"></param>

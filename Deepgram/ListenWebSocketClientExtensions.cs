@@ -13,8 +13,9 @@ public static class ListenWebSocketClientExtensions
     /// <summary>
     /// Sends a Configure message on an open <c>/v1/listen</c> stream without reconnecting.
     /// Keyterm updates require a Nova-3 model on <c>api.deepgram.com</c>; see
-    /// <see cref="ConfigureSchema"/> for the keyterm limit and regional hosts. Most rejections
-    /// arrive as an Error response. <c>SendConfigure</c> sends nothing while the client is not
+    /// <see cref="ConfigureSchema"/> for the keyterm limit and regional hosts. The server answers
+    /// with a <see cref="ConfigureSuccessResponse"/> or a <see cref="ConfigureFailureResponse"/>; subscribe
+    /// to them through <see cref="IListenConfigureClient"/>. <c>SendConfigure</c> sends nothing while the client is not
     /// connected, including while Connect() is still in progress. Each new connection starts from
     /// its <see cref="LiveSchema"/> settings, so send the update again after every <c>Connect()</c>.
     /// </summary>

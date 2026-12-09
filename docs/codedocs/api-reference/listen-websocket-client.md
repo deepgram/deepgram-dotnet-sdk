@@ -87,14 +87,30 @@ await client.SendConfigure(new ConfigureSchema
 
 An empty `Keyterms` list clears the active list; `null` leaves it unchanged. Keyterm updates work
 on Nova-3 streams on `api.deepgram.com`. They are not yet available on the EU, Australia, or India
-regional hosts, and as of October 2026 the EU host accepts a keyterm update without an Error, so do
-not rely on an Error to detect an unsupported host. A successful update has no acknowledgement.
-Most rejections arrive as an Error response with a `Variant` and, when one applies, a `Code`, for
-example `InvalidConfigureMessage` / `KeytermsNotSupported` (keyterms on a model other than
-Nova-3); the stream keeps its previous settings. Keep each keyterm update under the 500-token limit
-and check the list size before sending; the SDK does not check it. As of October 2026, an
-over-limit update does not return an Error: transcription stops, and the server closes the stream
-with `1011 (NET-0000)` after about 30 seconds.
+regional hosts, and this SDK has not been checked against those hosts.
+
+The server answers every Configure with one `ConfigureSuccess` or `ConfigureFailure` (checked
+against `api.deepgram.com` in December 2026). Subscribe to them on a client from
+`ClientFactory.CreateListenConfigureClient` (`IListenConfigureClient`). With no subscriber they still
+arrive as Unhandled, as before.
+
+```csharp
+var client = ClientFactory.CreateListenConfigureClient(apiKey);
+await client.Subscribe(new EventHandler<ConfigureSuccessResponse>((_, e) =>
+    Console.WriteLine($"Configure applied: {e.RequestId}, keyterms {e.Keyterms?.Count}")));
+await client.Subscribe(new EventHandler<ConfigureFailureResponse>((_, e) =>
+    Console.Error.WriteLine($"Configure rejected: {e.Code} {e.Description}")));
+```
+
+| `ConfigureFailureCodes` | Meaning |
+| --- | --- |
+| `KeytermsNotSupported` | The stream's model is not Nova-3. |
+| `KeytermLimitExceeded` | The keyterms exceed 500 tokens. The SDK does not check this before sending. |
+| `AlreadyPending` | Another Configure is still awaiting its response. |
+| `InternalError` | The server failed to apply the configuration. |
+
+A rejection leaves the stream open on its previous settings. `ConfigureSuccess` echoes only the
+fields the Configure replaced; `Keyterms` is an empty list when they were cleared.
 
 ## Key `LiveSchema` fields
 

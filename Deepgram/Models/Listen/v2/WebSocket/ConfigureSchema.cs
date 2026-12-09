@@ -7,15 +7,15 @@ namespace Deepgram.Models.Listen.v2.WebSocket;
 /// <summary>
 /// Updates selected settings on an open <c>/v1/listen</c> stream. Keyterm updates work on Nova-3
 /// streams on <c>api.deepgram.com</c>. They are not yet available on the EU, Australia, or India
-/// regional hosts, and as of October 2026 the EU host accepts a keyterm update without an Error, so
-/// do not rely on an Error to detect an unsupported host. A successful update has no
-/// acknowledgement. Most rejections arrive as an Error response with a <c>Variant</c> and, when one
-/// applies, a <c>Code</c>, for example <c>InvalidConfigureMessage</c> /
-/// <c>KeytermsNotSupported</c> (keyterms on a model other than Nova-3); the stream keeps its
-/// previous settings. Keep each keyterm update under the 500-token limit and check the list size
-/// before sending; the SDK does not check it. As of October 2026, an over-limit update does not
-/// return an Error: transcription stops, and the server closes the stream with
-/// <c>1011 (NET-0000)</c> after about 30 seconds.
+/// regional hosts, and this SDK has not been checked against those hosts. The server answers every
+/// Configure with one <see cref="ConfigureSuccessResponse"/> or <see cref="ConfigureFailureResponse"/>
+/// (checked against <c>api.deepgram.com</c> in December 2026). Subscribe to both through
+/// <see cref="Deepgram.Clients.Interfaces.v2.IListenConfigureClient"/>; with no subscriber they
+/// arrive as Unhandled. A rejection leaves the stream open on its previous settings, with a
+/// <see cref="ConfigureFailureCodes"/> code such as <c>CONFIGURE_KEYTERMS_NOT_SUPPORTED</c>
+/// (keyterms on a model other than Nova-3) or <c>CONFIGURE_KEYTERM_LIMIT_EXCEEDED</c> (more than the
+/// 500-token keyterm limit). The SDK does not check the limit before sending. Wait for the response
+/// before sending another Configure, because only one can be pending.
 /// </summary>
 public class ConfigureSchema
 {

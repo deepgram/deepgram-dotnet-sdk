@@ -259,7 +259,7 @@ await liveClient.Subscribe(new EventHandler<ResultResponse>((sender, e) =>
     }
 }));
 
-// Print every server Error, including rejected Configure updates.
+// Print every server Error.
 await liveClient.Subscribe(
     new EventHandler<Deepgram.Models.Listen.v2.WebSocket.ErrorResponse>((sender, e) =>
     {
@@ -285,10 +285,11 @@ await liveClient.Connect(liveSchema);
 
 // Update keyterms or features on an open stream without reconnecting. Keyterm updates work on
 // Nova-3 on api.deepgram.com, not yet on the EU, Australia, or India hosts. Keyterms replace the
-// active list; an empty list clears it. Keep each update under 500 tokens: an over-limit update
-// returns no Error, transcription stops, and the stream closes with 1011 (NET-0000).
-// Success has no acknowledgement; most rejections arrive as an Error. Details:
-// https://developers.deepgram.com/docs/configure
+// active list; an empty list clears it. Keep each update under 500 tokens; the server rejects an
+// over-limit update with ConfigureFailure code CONFIGURE_KEYTERM_LIMIT_EXCEEDED. The server answers
+// every Configure with ConfigureSuccess or ConfigureFailure. Subscribe to both on a client from
+// ClientFactory.CreateListenConfigureClient (IListenConfigureClient); with no subscriber they arrive
+// as Unhandled. Details: https://developers.deepgram.com/docs/configure
 await liveClient.SendConfigure(new ConfigureSchema
 {
     Keyterms = new List<string> { "Deepgram" },

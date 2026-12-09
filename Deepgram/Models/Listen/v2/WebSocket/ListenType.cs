@@ -16,4 +16,6 @@ public enum ListenType
     Results,
     UtteranceEnd,
     SpeechStarted,
+    ConfigureSuccess,
+    ConfigureFailure,
 }

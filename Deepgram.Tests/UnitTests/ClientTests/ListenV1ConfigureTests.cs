@@ -133,4 +133,170 @@ public class ListenV1ConfigureTests
 
         return frames;
     }
+
+    [Test]
+    public void ConfigureSuccessResponse_Should_Deserialize_Replaced_Fields_Only()
+    {
+        var withKeyterms = JsonSerializer.Deserialize<ConfigureSuccessResponse>(
+            """{"type":"ConfigureSuccess","request_id":"01a25b2e-d1fc-749b-a7b2-c8b257d8e9a4","keyterms":["Deepgram","customer service"]}""");
+        var featuresOnly = JsonSerializer.Deserialize<ConfigureSuccessResponse>(
+            """{"type":"ConfigureSuccess","request_id":"01a25b2e-ea69-7700-81ce-32f618ef68c3"}""");
+        var cleared = JsonSerializer.Deserialize<ConfigureSuccessResponse>(
+            """{"type":"ConfigureSuccess","request_id":"01a25b2f-02fb-70bc-acda-3be4bcb8afe6","keyterms":[]}""");
+
+        using (new AssertionScope())
+        {
+            withKeyterms!.Type.Should().Be(ListenType.ConfigureSuccess);
+            withKeyterms.RequestId.Should().Be("01a25b2e-d1fc-749b-a7b2-c8b257d8e9a4");
+            withKeyterms.Keyterms.Should().Equal("Deepgram", "customer service");
+            featuresOnly!.Keyterms.Should().BeNull("the server omits fields the Configure did not replace");
+            cleared!.Keyterms.Should().NotBeNull().And.BeEmpty("an empty list means the keyterms were cleared");
+        }
+    }
+
+    [Test]
+    public void ConfigureFailureResponse_Should_Deserialize_Code_And_Description()
+    {
+        var failure = JsonSerializer.Deserialize<ConfigureFailureResponse>(
+            """{"type":"ConfigureFailure","request_id":"01a25b2f-1b53-7280-be14-7f2c8f822410","code":"CONFIGURE_KEYTERMS_NOT_SUPPORTED","description":"`keyterms` are not supported by this model."}""");
+
+        using (new AssertionScope())
+        {
+            failure!.Type.Should().Be(ListenType.ConfigureFailure);
+            failure.RequestId.Should().Be("01a25b2f-1b53-7280-be14-7f2c8f822410");
+            failure.Code.Should().Be(ConfigureFailureCodes.KeytermsNotSupported);
+            failure.Description.Should().Contain("not supported");
+            ConfigureFailureCodes.KeytermLimitExceeded.Should().Be("CONFIGURE_KEYTERM_LIMIT_EXCEEDED");
+            ConfigureFailureCodes.AlreadyPending.Should().Be("CONFIGURE_ALREADY_PENDING");
+            ConfigureFailureCodes.InternalError.Should().Be("CONFIGURE_INTERNAL_ERROR");
+        }
+    }
+
+    [Test]
+    public async Task Client_Should_Dispatch_Configure_Responses_To_Subscribers()
+    {
+        await using var server = new ConfigureResponseServer(
+            """{"type":"ConfigureSuccess","request_id":"req-1","keyterms":["Deepgram"]}""",
+            """{"type":"ConfigureFailure","request_id":"req-2","code":"CONFIGURE_KEYTERM_LIMIT_EXCEEDED","description":"too many"}""");
+        IListenConfigureClient client = new ListenWebSocketClient("test-api-key", server.Options);
+        var success = new TaskCompletionSource<ConfigureSuccessResponse>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var failure = new TaskCompletionSource<ConfigureFailureResponse>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var unhandled = new List<string>();
+        await client.Subscribe(new EventHandler<ConfigureSuccessResponse>((_, e) => success.TrySetResult(e)));
+        await client.Subscribe(new EventHandler<ConfigureFailureResponse>((_, e) => failure.TrySetResult(e)));
+        await client.Subscribe(new EventHandler<UnhandledResponse>((_, e) => { lock (unhandled) { unhandled.Add(e.Raw ?? string.Empty); } }));
+
+        try
+        {
+            (await client.Connect(new LiveSchema { Model = "nova-3" })).Should().BeTrue();
+
+            var s = await success.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            var f = await failure.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            using (new AssertionScope())
+            {
+                s.RequestId.Should().Be("req-1");
+                s.Keyterms.Should().Equal("Deepgram");
+                f.RequestId.Should().Be("req-2");
+                f.Code.Should().Be(ConfigureFailureCodes.KeytermLimitExceeded);
+                unhandled.Should().BeEmpty("a subscribed response type must not also arrive as Unhandled");
+            }
+        }
+        finally
+        {
+            await client.Stop();
+        }
+    }
+
+    [Test]
+    public async Task Client_Should_Deliver_Configure_Responses_As_Unhandled_Without_Subscribers()
+    {
+        await using var server = new ConfigureResponseServer(
+            """{"type":"ConfigureSuccess","request_id":"req-1"}""",
+            """{"type":"ConfigureFailure","request_id":"req-2","code":"CONFIGURE_INTERNAL_ERROR","description":"boom"}""");
+        var client = new ListenWebSocketClient("test-api-key", server.Options);
+        var unhandled = new List<string>();
+        var both = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        await client.Subscribe(new EventHandler<UnhandledResponse>((_, e) =>
+        {
+            lock (unhandled)
+            {
+                unhandled.Add(e.Raw ?? string.Empty);
+                if (unhandled.Count == 2) both.TrySetResult(true);
+            }
+        }));
+
+        try
+        {
+            (await client.Connect(new LiveSchema { Model = "nova-3" })).Should().BeTrue();
+            await both.Task.WaitAsync(TimeSpan.FromSeconds(10));
+
+            unhandled.Should().HaveCount(2, "responses nobody subscribed to keep reaching Unhandled, as before");
+            unhandled[0].Should().Contain("ConfigureSuccess");
+            unhandled[1].Should().Contain("ConfigureFailure");
+        }
+        finally
+        {
+            await client.Stop();
+        }
+    }
+
+    // Accepts one /v1/listen connection and sends the given text frames as soon as it is open.
+    private sealed class ConfigureResponseServer : IAsyncDisposable
+    {
+        private readonly HttpListener _listener = new();
+        private readonly Task _serve;
+
+        public DeepgramWsClientOptions Options { get; }
+
+        public ConfigureResponseServer(params string[] frames)
+        {
+            using var portProbe = new TcpListener(IPAddress.Loopback, 0);
+            portProbe.Start();
+            var port = ((IPEndPoint)portProbe.LocalEndpoint).Port;
+            portProbe.Stop();
+
+            _listener.Prefixes.Add($"http://127.0.0.1:{port}/");
+            _listener.Start();
+            Options = new DeepgramWsClientOptions(
+                apiKey: "test-api-key",
+                baseAddress: $"ws://127.0.0.1:{port}/v1",
+                onPrem: true);
+            _serve = Serve(frames);
+        }
+
+        private async Task Serve(string[] frames)
+        {
+            try
+            {
+                var context = await _listener.GetContextAsync();
+                var socket = (await context.AcceptWebSocketAsync(null)).WebSocket;
+                foreach (var frame in frames)
+                {
+                    await socket.SendAsync(Encoding.UTF8.GetBytes(frame), WebSocketMessageType.Text, true, CancellationToken.None);
+                }
+
+                var buffer = new byte[1024];
+                while (socket.State == WebSocketState.Open)
+                {
+                    var result = await socket.ReceiveAsync(new ArraySegment<byte>(buffer), CancellationToken.None);
+                    if (result.MessageType == WebSocketMessageType.Close)
+                    {
+                        break;
+                    }
+                }
+
+                socket.Dispose();
+            }
+            catch (Exception)
+            {
+                // The client stopping tears the socket down; nothing to report.
+            }
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            _listener.Close();
+            await _serve.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(false);
+        }
+    }
 }

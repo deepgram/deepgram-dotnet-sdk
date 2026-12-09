@@ -15,7 +15,7 @@ namespace Deepgram.Clients.Listen.v2.WebSocket;
 /// <summary>
 /// Implements version 2 of the Listen WebSocket Client.
 /// </summary>
-public class Client : AbstractWebSocketClient, IListenWebSocketClient
+public class Client : AbstractWebSocketClient, IListenConfigureClient
 {
     #region Fields
     // Stopwatch.GetTimestamp() of the last datagram not yet flushed; null when nothing is pending.
@@ -48,6 +48,8 @@ public class Client : AbstractWebSocketClient, IListenWebSocketClient
     private event EventHandler<ResultResponse>? _resultsReceived;
     private event EventHandler<UtteranceEndResponse>? _utteranceEndReceived;
     private event EventHandler<SpeechStartedResponse>? _speechStartedReceived;
+    private event EventHandler<ConfigureSuccessResponse>? _configureSuccessReceived;
+    private event EventHandler<ConfigureFailureResponse>? _configureFailureReceived;
     #endregion
 
     /// <summary>
@@ -247,6 +249,42 @@ public class Client : AbstractWebSocketClient, IListenWebSocketClient
         try
         {
             _speechStartedReceived += (sender, e) => eventHandler(sender, e);
+        }
+        finally
+        {
+            _mutexSubscribe.Release();
+        }
+        return true;
+    }
+
+    /// <summary>
+    /// Subscribe to a ConfigureSuccess event from the Deepgram API
+    /// </summary>
+    /// <returns>True if successful</returns>
+    public async Task<bool> Subscribe(EventHandler<ConfigureSuccessResponse> eventHandler)
+    {
+        await _mutexSubscribe.WaitAsync();
+        try
+        {
+            _configureSuccessReceived += (sender, e) => eventHandler(sender, e);
+        }
+        finally
+        {
+            _mutexSubscribe.Release();
+        }
+        return true;
+    }
+
+    /// <summary>
+    /// Subscribe to a ConfigureFailure event from the Deepgram API
+    /// </summary>
+    /// <returns>True if successful</returns>
+    public async Task<bool> Subscribe(EventHandler<ConfigureFailureResponse> eventHandler)
+    {
+        await _mutexSubscribe.WaitAsync();
+        try
+        {
+            _configureFailureReceived += (sender, e) => eventHandler(sender, e);
         }
         finally
         {
@@ -722,6 +760,41 @@ public class Client : AbstractWebSocketClient, IListenWebSocketClient
                         Log.Debug("ProcessTextMessage", $"Invoking SpeechStartedResponse. event: {speechStartedResponse}");
                     }
                     InvokeParallel(_speechStartedReceived, speechStartedResponse);
+                    break;
+                case ListenType.ConfigureSuccess:
+                    // With no subscriber the message goes to Unhandled, as it did before these events existed.
+                    var configureSuccessResponse = _configureSuccessReceived == null
+                        ? null
+                        : data.Deserialize<ConfigureSuccessResponse>();
+                    if (configureSuccessResponse == null)
+                    {
+                        Log.Debug("ProcessTextMessage", "No ConfigureSuccess subscriber or invalid response. Calling base.ProcessTextMessage...");
+                        base.ProcessTextMessage(result, ms);
+                        break;
+                    }
+
+                    if (Log.IsEnabled(LogLevel.Debug))
+                    {
+                        Log.Debug("ProcessTextMessage", $"Invoking ConfigureSuccessResponse. event: {configureSuccessResponse}");
+                    }
+                    InvokeParallel(_configureSuccessReceived, configureSuccessResponse);
+                    break;
+                case ListenType.ConfigureFailure:
+                    var configureFailureResponse = _configureFailureReceived == null
+                        ? null
+                        : data.Deserialize<ConfigureFailureResponse>();
+                    if (configureFailureResponse == null)
+                    {
+                        Log.Debug("ProcessTextMessage", "No ConfigureFailure subscriber or invalid response. Calling base.ProcessTextMessage...");
+                        base.ProcessTextMessage(result, ms);
+                        break;
+                    }
+
+                    if (Log.IsEnabled(LogLevel.Debug))
+                    {
+                        Log.Debug("ProcessTextMessage", $"Invoking ConfigureFailureResponse. event: {configureFailureResponse}");
+                    }
+                    InvokeParallel(_configureFailureReceived, configureFailureResponse);
                     break;
                 default:
                     Log.Debug("ProcessTextMessage", "Calling base.ProcessTextMessage...");
