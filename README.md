@@ -455,6 +455,13 @@ await fluxClient.Subscribe(new EventHandler<TurnInfoResponse>((sender, e) =>
     }
 }));
 
+// Subscribe to Warning events. The server ignores the request and keeps the connection open,
+// for example FORCE_END_TURN_NO_ACTIVE_TURN when ForceEndTurn arrives with no active turn.
+await fluxClient.Subscribe(new EventHandler<WarningResponse>((sender, e) =>
+{
+    Console.WriteLine($"Warning: {e.Code} - {e.Description}");
+}));
+
 // Connect to Deepgram Flux (model is required)
 var fluxSchema = new FluxSchema()
 {
