@@ -22,4 +22,8 @@ public enum FluxType
     TurnInfo,
     ConfigureSuccess,
     ConfigureFailure,
+    /// <summary>
+    /// Informational warning message. The connection stays open.
+    /// </summary>
+    Warning,
 }

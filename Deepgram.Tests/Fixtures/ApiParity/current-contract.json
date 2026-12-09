@@ -205,6 +205,26 @@
       "type": "Deepgram.Models.Listen.v2.WebSocket.ConfigureFailureResponse",
       "property": "Description",
       "wireName": "description"
+    },
+    {
+      "type": "Deepgram.Models.Flux.WebSocket.WarningResponse",
+      "property": "RequestId",
+      "wireName": "request_id"
+    },
+    {
+      "type": "Deepgram.Models.Flux.WebSocket.WarningResponse",
+      "property": "SequenceId",
+      "wireName": "sequence_id"
+    },
+    {
+      "type": "Deepgram.Models.Flux.WebSocket.WarningResponse",
+      "property": "Code",
+      "wireName": "code"
+    },
+    {
+      "type": "Deepgram.Models.Flux.WebSocket.WarningResponse",
+      "property": "Description",
+      "wireName": "description"
     }
   ]
 }

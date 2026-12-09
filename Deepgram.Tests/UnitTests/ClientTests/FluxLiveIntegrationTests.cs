@@ -16,6 +16,47 @@ public class FluxLiveIntegrationTests
     private const int WavHeaderBytes = 44;
 
     [Test]
+    public async Task Live_Flux_ForceEndTurn_Without_Active_Turn_Should_Raise_Warning()
+    {
+        var apiKey = GlobalTestEnvironment.DeepgramApiKeyAtStartup
+            ?? Environment.GetEnvironmentVariable("DEEPGRAM_API_KEY");
+        if (string.IsNullOrWhiteSpace(apiKey))
+        {
+            Assert.Ignore("DEEPGRAM_API_KEY is not set. Skipping live Flux integration test.");
+        }
+
+        var client = new FluxWebSocketClient(apiKey!);
+        var warningReceived = new TaskCompletionSource<WarningResponse>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var errors = new List<ErrorResponse>();
+        await client.Subscribe(new EventHandler<WarningResponse>((s, e) => warningReceived.TrySetResult(e)));
+        await client.Subscribe(new EventHandler<ErrorResponse>((s, e) => { lock (errors) { errors.Add(e); } }));
+
+        try
+        {
+            (await client.Connect(new FluxSchema { Model = "flux-general-en", Encoding = "linear16", SampleRate = 16000 }))
+                .Should().BeTrue();
+
+            await client.SendForceEndTurn();
+
+            (await Task.WhenAny(warningReceived.Task, Task.Delay(10000))).Should().Be(warningReceived.Task,
+                "ForceEndTurn with no active turn must produce a Warning, not an Error");
+            var warning = await warningReceived.Task;
+            using (new AssertionScope())
+            {
+                warning.Type.Should().Be(FluxType.Warning);
+                warning.Code.Should().Be(FluxWarningCodes.ForceEndTurnNoActiveTurn);
+                warning.Description.Should().NotBeNullOrEmpty();
+                warning.RequestId.Should().NotBeNullOrEmpty();
+                errors.Should().BeEmpty();
+            }
+        }
+        finally
+        {
+            await client.Stop();
+        }
+    }
+
+    [Test]
     public async Task Live_Flux_EndToEnd_Connect_Stream_TurnInfo_CloseStream()
     {
         // Read the startup snapshot: the authentication tests clear DEEPGRAM_API_KEY
