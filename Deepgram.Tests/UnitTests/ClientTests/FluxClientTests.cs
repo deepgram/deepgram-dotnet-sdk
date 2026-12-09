@@ -95,6 +95,30 @@ public class FluxClientTests
     }
 
     [Test]
+    public void GetUri_Tolerates_Whitespace_Set_After_Construction()
+    {
+        var options = new DeepgramWsClientOptions(_apiKey, "example.com") { OnPrem = true };
+        options.BaseAddress = " wss://example.com/v1\n";
+        var schema = new FluxSchema { Model = "flux-general-en" };
+
+        var uri = Client.GetUri(options, schema);
+
+        uri.ToString().Should().StartWith("wss://example.com/v2/listen?");
+    }
+
+    [TestCase("wss://")]
+    [TestCase("ws://")]
+    public void GetUri_With_Bare_Scheme_Should_Still_Fail_Loudly(string baseAddress)
+    {
+        var options = new DeepgramWsClientOptions(_apiKey, baseAddress) { OnPrem = true };
+        var schema = new FluxSchema { Model = "flux-general-en" };
+
+        Action act = () => Client.GetUri(options, schema);
+
+        act.Should().Throw<UriFormatException>();
+    }
+
+    [Test]
     public void Connect_Without_Model_Should_Throw_DeepgramException()
     {
         var client = new FluxWebSocketClient(_apiKey, _options);

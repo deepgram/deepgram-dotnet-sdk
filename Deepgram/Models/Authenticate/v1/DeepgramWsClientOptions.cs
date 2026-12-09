@@ -204,7 +204,12 @@ public class DeepgramWsClientOptions : IDeepgramClientOptions, IAuthenticationHe
 
         // base url (surrounding whitespace is tolerated, as it was before the scheme checks were anchored;
         // a trailing slash is dropped so the API version is appended as /v1 rather than //v1)
-        BaseAddress = BaseAddress.Trim().TrimEnd('/');
+        BaseAddress = BaseAddress.Trim();
+        if (!BaseAddress.EndsWith("://", StringComparison.Ordinal))
+        {
+            // keep the // of a bare scheme so a malformed address still fails loudly
+            BaseAddress = BaseAddress.TrimEnd('/');
+        }
         Log.Debug("DeepgramWsClientOptions", $"WS BaseAddress: {BaseAddress}");
 
         Regex regex = new Regex(@"\b(\/v[0-9]+)\b", RegexOptions.IgnoreCase);

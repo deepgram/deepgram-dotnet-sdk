@@ -64,6 +64,17 @@ public class FluxSpeakRestClientTests
 
         uri.Should().Be("https://example.com/v2-proxy/v2/speak");
     }
+
+    [Test]
+    public void GetUri_Tolerates_Whitespace_Set_After_Construction()
+    {
+        var options = new DeepgramHttpClientOptions(_apiKey, "https://example.com") { OnPrem = true };
+        options.BaseAddress = " https://example.com/v1\n";
+
+        var uri = Client.GetUri(options);
+
+        uri.Should().Be("https://example.com/v2/speak");
+    }
     #endregion
 
     #region Request shape (URL + query params + body)
