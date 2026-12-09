@@ -809,7 +809,7 @@ public class Client : AbstractWebSocketClient, IFluxWebSocketClient
     /// </summary>
     internal static Uri GetUri(IDeepgramClientOptions options, FluxSchema parameter, Dictionary<string, string>? addons = null)
     {
-        var baseAddress = options.BaseAddress;
+        var baseAddress = options.BaseAddress.Trim();
 
         // If the base address carries an API version (the SDK default appends /v1), remove it.
         // Flux lives on /v2/listen; the version is part of UriSegments.LISTEN_V2. This follows

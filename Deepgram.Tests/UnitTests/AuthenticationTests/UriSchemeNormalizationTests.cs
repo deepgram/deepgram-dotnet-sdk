@@ -65,9 +65,11 @@ public class UriSchemeNormalizationTests
     [TestCase("https://host/v1-beta", "https://host/v1-beta")]
     [TestCase("https://host/v1.2", "https://host/v1.2")]
     [TestCase("https://host/v1?x=1", "https://host/v1?x=1")]
+    [TestCase("https://api.internal/", "https://api.internal/v1")]
+    [TestCase("https://api.internal/v1/", "https://api.internal/v1")]
     [TestCase("https://v2.internal", "https://v2.internal/v1")]
     [TestCase("https://api.internal/v2", "https://api.internal/v2")]
-    public void HttpClientOptions_Tolerates_Whitespace_And_Keeps_Existing_Version_Like_Paths(string inputBaseAddress, string expectedBaseAddress)
+    public void HttpClientOptions_Normalizes_Whitespace_TrailingSlash_And_Keeps_Version_Like_Paths(string inputBaseAddress, string expectedBaseAddress)
     {
         var options = new DeepgramHttpClientOptions("test_key", baseAddress: inputBaseAddress);
 
@@ -79,9 +81,11 @@ public class UriSchemeNormalizationTests
     [TestCase("api.internal/v2-proxy", "wss://api.internal/v2-proxy")]
     [TestCase("https://host/v1-beta", "wss://host/v1-beta")]
     [TestCase("https://host/v1.2", "wss://host/v1.2")]
+    [TestCase("wss://api.internal/", "wss://api.internal/v1")]
+    [TestCase("wss://api.internal/v1/", "wss://api.internal/v1")]
     [TestCase("wss://v2.internal", "wss://v2.internal/v1")]
     [TestCase("wss://api.internal/v2", "wss://api.internal/v2")]
-    public void WsClientOptions_Tolerates_Whitespace_And_Keeps_Existing_Version_Like_Paths(string inputBaseAddress, string expectedBaseAddress)
+    public void WsClientOptions_Normalizes_Whitespace_TrailingSlash_And_Keeps_Version_Like_Paths(string inputBaseAddress, string expectedBaseAddress)
     {
         var options = new DeepgramWsClientOptions("test_key", baseAddress: inputBaseAddress);
 
@@ -117,5 +121,29 @@ public class UriSchemeNormalizationTests
         var uri = FluxSpeakWsClient.GetUri(options, new SpeakSchema { Model = "aura-2-thalia-en" });
 
         uri.ToString().Should().StartWith("wss://example.com/v2-proxy/v2/speak?");
+    }
+
+    [Test]
+    public void AgentClient_GetUri_Tolerates_Whitespace_Set_After_Construction()
+    {
+        var options = new DeepgramWsClientOptions("test_key", "example.com") { OnPrem = true };
+        options.BaseAddress = " wss://example.com/v1\n";
+
+        var uri = AgentClient.GetUri(options);
+
+        // The Agent endpoint path itself starts with /v1; the configured /v1 must be stripped, not doubled.
+        uri.ToString().Should().StartWith("wss://example.com/v1/");
+        uri.ToString().Should().NotContain("/v1/v1").And.NotContain("%0A").And.NotContain("%20");
+    }
+
+    [Test]
+    public void FluxSpeakWebSocketClient_GetUri_Tolerates_Whitespace_Set_After_Construction()
+    {
+        var options = new DeepgramWsClientOptions("test_key", "example.com") { OnPrem = true };
+        options.BaseAddress = " wss://example.com/v1\n";
+
+        var uri = FluxSpeakWsClient.GetUri(options, new SpeakSchema { Model = "aura-2-thalia-en" });
+
+        uri.ToString().Should().StartWith("wss://example.com/v2/speak?");
     }
 }

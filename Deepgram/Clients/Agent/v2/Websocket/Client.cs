@@ -1346,7 +1346,7 @@ public class Client : AbstractWebSocketClient, IAgentProtocolClient
     /// </summary>
     internal static Uri GetUri(IDeepgramClientOptions options)
     {
-        var baseAddress = options.BaseAddress;
+        var baseAddress = options.BaseAddress.Trim();
 
         // if base address contains "api.deepgram.com", then replace with "agent.deepgram.com"
         // which is the default URI for the Agent API. This will preserve the wss or ws prefix.

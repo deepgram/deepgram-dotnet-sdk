@@ -164,7 +164,7 @@ public class Client(string? apiKey = null, IDeepgramClientOptions? deepgramClien
     /// </summary>
     internal static string GetUri(IDeepgramClientOptions options)
     {
-        var baseAddress = options.BaseAddress;
+        var baseAddress = options.BaseAddress.Trim();
 
         Regex regex = UriPatterns.ApiVersionSegment;
         if (regex.IsMatch(baseAddress))

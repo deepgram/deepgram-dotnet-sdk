@@ -80,6 +80,20 @@ public class FluxClientTests
         uri.ToString().Should().StartWith("wss://example.com/v2-proxy/v2/listen?");
     }
 
+    [TestCase("example.com/v1-beta", "wss://example.com/v1-beta/v2/listen?")]
+    [TestCase("example.com/v1.2", "wss://example.com/v1.2/v2/listen?")]
+    [TestCase("[::1]/v1", "wss://[::1]/v2/listen?")]
+    [TestCase("example.com/", "wss://example.com/v2/listen?")]
+    public void GetUri_Keeps_Version_Like_Paths_And_Strips_Real_Versions(string baseAddress, string expectedPrefix)
+    {
+        var options = new DeepgramWsClientOptions(_apiKey, baseAddress) { OnPrem = true };
+        var schema = new FluxSchema { Model = "flux-general-en" };
+
+        var uri = Client.GetUri(options, schema);
+
+        uri.ToString().Should().StartWith(expectedPrefix);
+    }
+
     [Test]
     public void Connect_Without_Model_Should_Throw_DeepgramException()
     {
