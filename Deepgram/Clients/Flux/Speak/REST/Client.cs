@@ -3,10 +3,10 @@
 // SPDX-License-Identifier: MIT
 
 using Deepgram.Abstractions.v2;
-using Deepgram.Utilities;
 using Deepgram.Clients.Interfaces.v2;
 using Deepgram.Models.Authenticate.v1;
 using Deepgram.Models.Flux.Speak.REST;
+using Deepgram.Utilities;
 
 namespace Deepgram.Clients.Flux.Speak.REST;
 

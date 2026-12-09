@@ -4,7 +4,10 @@
 
 using Deepgram.Encapsulations;
 using Deepgram.Models.Authenticate.v1;
+using Deepgram.Models.Flux.Speak.WebSocket;
 using Deepgram.Models.Listen.v1.REST;
+using AgentClient = Deepgram.Clients.Agent.v2.WebSocket.Client;
+using FluxSpeakWsClient = Deepgram.Clients.Flux.Speak.WebSocket.Client;
 
 namespace Deepgram.Tests.UnitTests.AuthenticationTests;
 
@@ -58,10 +61,13 @@ public class UriSchemeNormalizationTests
 
     [TestCase(" https://onprem.local:8080", "https://onprem.local:8080/v1")]
     [TestCase("  onprem.local:8080  ", "https://onprem.local:8080/v1")]
-    [TestCase("api.internal/v2-proxy", "https://api.internal/v2-proxy/v1")]
+    [TestCase("api.internal/v2-proxy", "https://api.internal/v2-proxy")]
+    [TestCase("https://host/v1-beta", "https://host/v1-beta")]
+    [TestCase("https://host/v1.2", "https://host/v1.2")]
+    [TestCase("https://host/v1?x=1", "https://host/v1?x=1")]
     [TestCase("https://v2.internal", "https://v2.internal/v1")]
     [TestCase("https://api.internal/v2", "https://api.internal/v2")]
-    public void HttpClientOptions_Tolerates_Whitespace_And_Only_Matches_Version_Path_Segments(string inputBaseAddress, string expectedBaseAddress)
+    public void HttpClientOptions_Tolerates_Whitespace_And_Keeps_Existing_Version_Like_Paths(string inputBaseAddress, string expectedBaseAddress)
     {
         var options = new DeepgramHttpClientOptions("test_key", baseAddress: inputBaseAddress);
 
@@ -70,10 +76,12 @@ public class UriSchemeNormalizationTests
 
     [TestCase(" https://onprem.local:8080", "wss://onprem.local:8080/v1")]
     [TestCase(" ws://onprem.local:8080 ", "ws://onprem.local:8080/v1")]
-    [TestCase("api.internal/v2-proxy", "wss://api.internal/v2-proxy/v1")]
+    [TestCase("api.internal/v2-proxy", "wss://api.internal/v2-proxy")]
+    [TestCase("https://host/v1-beta", "wss://host/v1-beta")]
+    [TestCase("https://host/v1.2", "wss://host/v1.2")]
     [TestCase("wss://v2.internal", "wss://v2.internal/v1")]
     [TestCase("wss://api.internal/v2", "wss://api.internal/v2")]
-    public void WsClientOptions_Tolerates_Whitespace_And_Only_Matches_Version_Path_Segments(string inputBaseAddress, string expectedBaseAddress)
+    public void WsClientOptions_Tolerates_Whitespace_And_Keeps_Existing_Version_Like_Paths(string inputBaseAddress, string expectedBaseAddress)
     {
         var options = new DeepgramWsClientOptions("test_key", baseAddress: inputBaseAddress);
 
@@ -89,5 +97,25 @@ public class UriSchemeNormalizationTests
         var result = QueryParameterUtil.FormatURL(inputUriSegment, schema);
 
         result.Should().Be(expectedUrl);
+    }
+
+    [Test]
+    public void AgentClient_GetUri_Keeps_Version_Lookalike_Path()
+    {
+        var options = new DeepgramWsClientOptions("test_key", "example.com/v2-proxy") { OnPrem = true };
+
+        var uri = AgentClient.GetUri(options);
+
+        uri.ToString().Should().StartWith("wss://example.com/v2-proxy/");
+    }
+
+    [Test]
+    public void FluxSpeakWebSocketClient_GetUri_Keeps_Version_Lookalike_Path()
+    {
+        var options = new DeepgramWsClientOptions("test_key", "example.com/v2-proxy") { OnPrem = true };
+
+        var uri = FluxSpeakWsClient.GetUri(options, new SpeakSchema { Model = "aura-2-thalia-en" });
+
+        uri.ToString().Should().StartWith("wss://example.com/v2-proxy/v2/speak?");
     }
 }

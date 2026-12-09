@@ -2,8 +2,6 @@
 // Use of this source code is governed by a MIT license that can be found in the LICENSE file.
 // SPDX-License-Identifier: MIT
 
-using Deepgram.Utilities;
-
 namespace Deepgram.Models.Authenticate.v1;
 
 /// <summary>
@@ -208,7 +206,7 @@ public class DeepgramWsClientOptions : IDeepgramClientOptions, IAuthenticationHe
         BaseAddress = BaseAddress.Trim();
         Log.Debug("DeepgramWsClientOptions", $"WS BaseAddress: {BaseAddress}");
 
-        Regex regex = UriPatterns.ApiVersionSegment;
+        Regex regex = new Regex(@"\b(\/v[0-9]+)\b", RegexOptions.IgnoreCase);
         if (!regex.IsMatch(BaseAddress))
         {
             Log.Information("DeepgramWsClientOptions", $"WS BaseAddress does not contain API version: {BaseAddress}");

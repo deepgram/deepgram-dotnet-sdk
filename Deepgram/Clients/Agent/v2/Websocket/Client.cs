@@ -3,12 +3,12 @@
 // SPDX-License-Identifier: MIT
 
 using Deepgram.Abstractions.v2;
-using Deepgram.Utilities;
 using Deepgram.Models.Authenticate.v1;
 using Deepgram.Models.Agent.v2.WebSocket;
 using Common = Deepgram.Models.Common.v2.WebSocket;
 using Deepgram.Clients.Interfaces.v2;
 using Deepgram.Models.Exceptions.v1;
+using Deepgram.Utilities;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Text.Json;
