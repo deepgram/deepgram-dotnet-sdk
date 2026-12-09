@@ -110,7 +110,7 @@ await client.Subscribe(new EventHandler<ConfigureFailureResponse>((_, e) =>
 | `InternalError` | The server failed to apply the configuration. |
 
 A rejection leaves the stream open on its previous settings. `ConfigureSuccess` echoes only the
-fields the Configure replaced; `Keyterms` is an empty list when they were cleared.
+fields the Configure replaced; `Keyterms` is an empty list when they were cleared (observed against api.deepgram.com; the spec does not state this).
 
 ## Key `LiveSchema` fields
 

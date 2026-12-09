@@ -27,7 +27,8 @@ public record ConfigureSuccessResponse
 
     /// <summary>
     /// The keyterms now in effect. Present only when the Configure replaced them; an empty list
-    /// means they were cleared.
+    /// means they were cleared (observed against api.deepgram.com; the AsyncAPI spec does not
+    /// state this).
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     [JsonPropertyName("keyterms")]
