@@ -4,7 +4,7 @@ Instructions for AI coding agents (Claude Code, Cursor, Codex, Copilot) and for 
 
 ## Repository purpose
 
-This is the official .NET SDK for the Deepgram API, published to NuGet as `Deepgram` (the SDK) and `Deepgram.Microphone` (a capture helper). The latest release tag is `7.5.1`. Both packages target `net8.0` and `netstandard2.0`. The SDK is hand-written: there is no code generator, no `fern/` folder, and no `.fernignore`. Edit the source directly. `API_SPEC_PARITY.md` records the reviewed API-spec baseline and the process for keeping this hand-written surface aligned with generated SDKs.
+This is the official .NET SDK for the Deepgram API, published to NuGet as `Deepgram` (the SDK) and `Deepgram.Microphone` (a capture helper). The latest release tag is `7.7.0`. Both packages target `net8.0` and `netstandard2.0`. The SDK is hand-written: there is no code generator, no `fern/` folder, and no `.fernignore`. Edit the source directly. `API_SPEC_PARITY.md` records the reviewed API-spec baseline and the process for keeping this hand-written surface aligned with generated SDKs.
 
 The package version is not stored in either project file. `Deepgram/Deepgram.csproj` has no `<Version>` element; Release Please tracks the next stable version in `version.txt` and `.github/.release-please-manifest.json`, then passes its release tag as `-p:Version=<tag>` at pack time.
 
