@@ -216,4 +216,55 @@ public class AgentProtocolControlTests
         response!.Functions.Should().ContainSingle();
         response.Functions![0].ThoughtSignature.Should().Be("sig");
     }
+
+    [Test]
+    public async Task SendInjectDynamicAgentMessage_Should_Send_IsDynamic_Without_Message()
+    {
+        var client = Substitute.For<IAgentWebSocketClient>();
+        var payloads = new List<string>();
+        client.SendMessageImmediately(Arg.Do<byte[]>(data => payloads.Add(Encoding.UTF8.GetString(data))),
+            Arg.Any<int>(), Arg.Any<CancellationTokenSource>()).Returns(Task.CompletedTask);
+
+        await client.SendInjectDynamicAgentMessage(new AgentInjectDynamicAgentMessageSchema());
+        await client.SendInjectDynamicAgentMessage(new AgentInjectDynamicAgentMessageSchema { Behavior = "queue" });
+
+        using var unset = JsonDocument.Parse(payloads[0]);
+        using var queued = JsonDocument.Parse(payloads[1]);
+        using (new AssertionScope())
+        {
+            payloads.Should().HaveCount(2);
+            unset.RootElement.EnumerateObject().Select(property => property.Name).Should().Equal(
+                new[] { "type", "is_dynamic" },
+                "an unset behavior is omitted and no message is sent, because the Think Live model writes the line");
+            unset.RootElement.GetProperty("type").GetString().Should().Be("InjectAgentMessage");
+            unset.RootElement.GetProperty("is_dynamic").GetBoolean().Should().BeTrue();
+            queued.RootElement.EnumerateObject().Select(property => property.Name).Should().Equal(
+                new[] { "type", "is_dynamic", "behavior" });
+            queued.RootElement.GetProperty("behavior").GetString().Should().Be("queue");
+        }
+    }
+
+    [Test]
+    public async Task SendInjectDynamicAgentMessage_Should_Reject_Null_Arguments()
+    {
+        var client = Substitute.For<IAgentWebSocketClient>();
+
+        await client.Invoking(c => c.SendInjectDynamicAgentMessage(null!))
+            .Should().ThrowAsync<ArgumentNullException>();
+        Func<Task> nullClient = () => AgentWebSocketClientExtensions.SendInjectDynamicAgentMessage(
+            null!, new AgentInjectDynamicAgentMessageSchema());
+        await nullClient.Should().ThrowAsync<ArgumentNullException>();
+    }
+
+    [Test]
+    public void AgentWarningResponse_Should_Expose_DynamicFillerUnavailable_Code()
+    {
+        const string json = "{\"type\":\"Warning\",\"code\":\"DYNAMIC_FILLER_UNAVAILABLE\",\"description\":\"Ignored InjectAgentMessage because no dynamic filler could be produced.\"}";
+
+        var warning = JsonSerializer.Deserialize<AgentWarningResponse>(json);
+
+        warning.Should().NotBeNull();
+        warning!.Code.Should().Be(AgentWarningCodes.DynamicFillerUnavailable);
+        AgentWarningCodes.DynamicFillerUnavailable.Should().Be("DYNAMIC_FILLER_UNAVAILABLE");
+    }
 }

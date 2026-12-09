@@ -76,7 +76,7 @@ bool IsConnected()
 
 The following extension methods work with both `IAgentWebSocketClient` and
 `IAgentProtocolClient`: `SendUpdateListen`, `SendUpdateThink`, `SendUpdateThinkLive`, `SendUpdateSpeak`,
-`SendUpdatePrompt`, `SendInjectAgentMessage`, `SendFunctionCallResponse`, and
+`SendUpdatePrompt`, `SendInjectAgentMessage`, `SendInjectDynamicAgentMessage`, `SendFunctionCallResponse`, and
 `SendCustomToThinkProvider`.
 `SendForceEndTurn` is available on `IAgentProtocolClient` and, as an extension method, on the
 `IAgentWebSocketClient` returned by `ClientFactory.CreateAgentWebSocketClient()`; either way the
@@ -95,6 +95,7 @@ implement `IAgentProtocolClient`.
 | `InjectUserMessageSchema` | `Type`, `Content` | Text injection without microphone audio. |
 | `AgentFunctionCallResponseSchema` | `Id`, `Name`, `Content` | Current response message for function-calling flows. |
 | `AgentInjectAgentMessageSchema` | `Message`, `Behavior` | Current Agent speech injection message. |
+| `AgentInjectDynamicAgentMessageSchema` | `IsDynamic` (always true), `Behavior` | Asks the Think Live model to generate a short filler line. Requires `ThinkLive`. Send with `SendInjectDynamicAgentMessage`. If no line can be produced, the server sends an `AgentWarningResponse` with `AgentWarningCodes.DynamicFillerUnavailable`. |
 | `AgentCustomToThinkProviderSchema` | `Content` | Experimental arbitrary JSON forwarded to a custom Think provider. |
 | `Function` | `DeferUntilEot`, `InitialAgentFiller`, `AgentFillerMaxCount`, `AgentFillerIntervalMs` | Filler options require `ThinkLive`. |
 | `DeepgramThinkProvider` | `Model`, `Version`, `Temperature`, `ReasoningMode`, `VoicePromptOptOut` | Typed Deepgram-hosted reasoning provider. `VoicePromptOptOut` applies only to `think-fast`, which requires MIP participation. |

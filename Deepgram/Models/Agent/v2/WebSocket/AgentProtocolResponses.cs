@@ -129,6 +129,17 @@ public record LatencyReportResponse
     public decimal? TotalLatency { get; set; }
 }
 
+/// <summary>
+/// Values of <see cref="AgentWarningResponse.Code"/> that the Voice Agent documents.
+/// </summary>
+public static class AgentWarningCodes
+{
+    /// <summary>
+    /// A dynamic filler request produced no line, so nothing was spoken.
+    /// </summary>
+    public const string DynamicFillerUnavailable = "DYNAMIC_FILLER_UNAVAILABLE";
+}
+
 public record AgentWarningResponse
 {
     [JsonPropertyName("type")]

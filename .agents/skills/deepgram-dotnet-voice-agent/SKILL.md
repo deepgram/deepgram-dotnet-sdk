@@ -128,7 +128,7 @@ Send helpers:
 - `SendBinaryImmediately(...)`
 - `SendKeepAlive()`
 - `SendUpdateListen(...)`, `SendUpdateThink(...)`, `SendUpdateSpeak(...)`, `SendUpdatePrompt(...)`
-- `SendInjectAgentMessage(...)`, `SendFunctionCallResponse(...)`
+- `SendInjectAgentMessage(...)`, `SendInjectDynamicAgentMessage(...)` (requires `ThinkLive`), `SendFunctionCallResponse(...)`
 - `SendForceEndTurn()` (requires a Flux STT listen provider; flushes queued audio first)
 
 ## References

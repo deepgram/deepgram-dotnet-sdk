@@ -31,6 +31,7 @@ files.
 | Flux TTS REST `normalize_volume` | `Models/Flux/Speak/REST/SpeakSchema` | Supported | Lowercase URL serialization, omission when unset, and a gated live batch request. |
 | Flux TTS WebSocket `normalize_volume` | `Models/Flux/Speak/WebSocket/SpeakSchema` | Supported | Lowercase connection-query serialization, omission when unset, and a gated live stream. |
 | Voice Agent Think Live settings | `Agent`, typed provider models | Supported | Full payload serialization plus a gated SettingsApplied integration test. |
+| Voice Agent dynamic filler (`InjectAgentMessage` with `is_dynamic: true`) | `AgentInjectDynamicAgentMessageSchema`, `SendInjectDynamicAgentMessage`, `AgentWarningCodes.DynamicFillerUnavailable` | Supported | Exact frame (`is_dynamic` always sent, `message` never sent, `behavior` omitted when unset), warning-code coverage, and a gated live test that checks the server accepts the frame and answers with the documented `DYNAMIC_FILLER_UNAVAILABLE` warning when no turn is in progress. A real filler line needs a pending wait, which the live test does not create. |
 | Voice Agent `UpdateThink_Live` | protocol schema and extension | Supported | Exact control-frame serialization plus typed `ThinkLiveUpdated` dispatch coverage. |
 | Voice Agent `FrustrationDetected` | protocol response and interface | Supported | Typed payload dispatch and no-subscriber forward-compat coverage. |
 | Think Live function fillers | `Function` | Supported | All wire names serialize and the gated Think Live settings test covers server acceptance. |

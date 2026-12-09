@@ -934,6 +934,11 @@ await agentClient.SendUpdateThinkLive(new AgentUpdateThinkLiveSchema
     ThinkLive = settings.Agent.ThinkLive,
 });
 await agentClient.SendForceEndTurn(); // Requires a Flux STT listen provider and IAgentProtocolClient.
+
+// While a slow tool call is pending, ask the Think Live model for a short filler line.
+// Requires ThinkLive in the settings. If no line can be produced, nothing is spoken and
+// the server sends a Warning with code AgentWarningCodes.DynamicFillerUnavailable.
+await agentClient.SendInjectDynamicAgentMessage(new AgentInjectDynamicAgentMessageSchema());
 ```
 
 ### Custom Think providers
