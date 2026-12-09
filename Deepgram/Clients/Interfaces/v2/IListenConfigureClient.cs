@@ -11,9 +11,10 @@ namespace Deepgram.Clients.Interfaces.v2;
 /// <see cref="IListenWebSocketClient"/> contract, so existing implementations keep compiling.
 /// </summary>
 /// <remarks>
-/// The server answers every Configure with exactly one ConfigureSuccess or ConfigureFailure. While
-/// nothing is subscribed to these events, each response is delivered to the Unhandled event, as
-/// before this interface existed. Subscribing to either event moves that response type to its handler.
+/// The server answers every Configure with exactly one ConfigureSuccess or ConfigureFailure. Each
+/// response type is delivered to the Unhandled event, as before this interface existed, until you
+/// subscribe to that type. Subscribing to one type moves only that type to its handler; the other
+/// still reaches Unhandled.
 /// </remarks>
 public interface IListenConfigureClient : IListenWebSocketClient
 {

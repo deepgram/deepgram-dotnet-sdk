@@ -50,6 +50,9 @@ Task<bool> Subscribe(EventHandler<SpeechStartedResponse> eventHandler)
 Task<bool> Subscribe(EventHandler<CloseResponse> eventHandler)
 Task<bool> Subscribe(EventHandler<UnhandledResponse> eventHandler)
 Task<bool> Subscribe(EventHandler<ErrorResponse> eventHandler)
+// Only on IListenConfigureClient (ClientFactory.CreateListenConfigureClient):
+Task<bool> Subscribe(EventHandler<ConfigureSuccessResponse> eventHandler)
+Task<bool> Subscribe(EventHandler<ConfigureFailureResponse> eventHandler)
 ```
 
 ### Send and control methods
@@ -97,9 +100,23 @@ arrive as Unhandled, as before.
 ```csharp
 var client = ClientFactory.CreateListenConfigureClient(apiKey);
 await client.Subscribe(new EventHandler<ConfigureSuccessResponse>((_, e) =>
-    Console.WriteLine($"Configure applied: {e.RequestId}, keyterms {e.Keyterms?.Count}")));
+    Console.WriteLine($"Configure applied, keyterms {e.Keyterms?.Count}")));
 await client.Subscribe(new EventHandler<ConfigureFailureResponse>((_, e) =>
     Console.Error.WriteLine($"Configure rejected: {e.Code} {e.Description}")));
+```
+
+`request_id` in these responses is the id of the stream, not of one Configure (observed on
+`api.deepgram.com`; the spec does not say). Match a response to a Configure by order: send one
+Configure, wait for its response, then send the next. A second Configure sent while one is pending
+fails with `AlreadyPending`.
+
+```csharp
+var done = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+await client.Subscribe(new EventHandler<ConfigureSuccessResponse>((_, _) => done.TrySetResult(null)));
+await client.Subscribe(new EventHandler<ConfigureFailureResponse>((_, e) => done.TrySetResult(e.Code)));
+
+await client.SendConfigure(new ConfigureSchema { Keyterms = new List<string> { "Deepgram" } });
+var failureCode = await done.Task.WaitAsync(TimeSpan.FromSeconds(10)); // null means applied
 ```
 
 | `ConfigureFailureCodes` | Meaning |
@@ -110,7 +127,8 @@ await client.Subscribe(new EventHandler<ConfigureFailureResponse>((_, e) =>
 | `InternalError` | The server failed to apply the configuration. |
 
 A rejection leaves the stream open on its previous settings. `ConfigureSuccess` echoes only the
-fields the Configure replaced; `Keyterms` is an empty list when they were cleared (observed against api.deepgram.com; the spec does not state this).
+fields the Configure replaced; `Keyterms` is an empty list when they were cleared (observed against
+`api.deepgram.com`; the spec does not state this).
 
 ## Key `LiveSchema` fields
 
