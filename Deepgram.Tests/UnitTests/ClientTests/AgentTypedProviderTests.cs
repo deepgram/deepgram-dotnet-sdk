@@ -296,6 +296,22 @@ public class AgentTypedProviderTests
     }
 
     [Test]
+    public void NvidiaThinkProvider_ToString_Should_Round_Trip_Through_Json()
+    {
+        var original = new NvidiaThinkProvider
+        {
+            Version = "v1",
+            Model = "nvidia/nemotron-3.5-lightning-30b-a3b",
+            Temperature = 0.4,
+            ReasoningMode = "low",
+        };
+
+        var restored = JsonSerializer.Deserialize<NvidiaThinkProvider>(original.ToString());
+
+        restored.Should().Be(original);
+    }
+
+    [Test]
     public void GoogleThinkProvider_Should_Serialize()
     {
         var json = Serialize(new GoogleThinkProvider { Version = "ai-studio-v1beta", Model = "gemini-2.5-flash" });
