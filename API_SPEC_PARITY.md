@@ -7,11 +7,15 @@ SDK changes do not automatically reach C#. Use this document to keep the public
 ## Baseline
 
 - **API definitions:** `deepgram/deepgram-docs`
-- **Reviewed spec snapshot:** `229defd4c32f220af07902c24efca5e94b4c47a4`
-  (`2026-11-10`)
-- **.NET SDK baseline:** `7.5.1`
-- **Generated SDKs reviewed against the same snapshot:** Java `0.11.5`,
-  JavaScript `5.20.0`, and Python `7.19.0`
+- **Reviewed spec snapshot:** `ecef023aaf811e314e52e3f8cb9c3fc4de4064c8`
+  (`2026-12-08`, `deepgram-docs` `origin/main`)
+- **Previous snapshot:** `229defd4c32f220af07902c24efca5e94b4c47a4`
+  (`2026-11-10`). The 14 rows below were implemented against it, and the
+  snapshot-to-snapshot diff is recorded under "Spec changes since 229defd".
+- **.NET SDK baseline:** `7.7.0` (`main` at `bc2cc6c`)
+- **Generated SDKs:** reviewed against `229defd` only (Java `0.11.5`,
+  JavaScript `5.20.0`, Python `7.19.0`). They have not been re-reviewed against
+  `ecef023aa`.
 
 `deepgram-docs` can receive content-only changes after this commit. Before
 treating an update as an SDK change, inspect the diff under
@@ -37,6 +41,37 @@ files.
 | Voice Agent `conversational_behavior` | `ConversationTextResponse` | Supported | Values dispatch typed and legacy/self-hosted payloads default to `default`. |
 | Voice Agent Deepgram Think provider options | `DeepgramThinkProvider` | Supported | Full provider serialization plus a gated SettingsApplied integration test. |
 
+### Spec changes since `229defd`
+
+`git diff 229defd..ecef023aa -- api/specs` touches only Voice Agent schemas
+(4 commits: #1308, #1414, #1427, #1435). No Listen, Speak or Flux surface
+changed.
+
+| API surface | SDK model or client | Status | Required regression coverage |
+| --- | --- | --- | --- |
+| Voice Agent NVIDIA Think provider (`type: nvidia`, #1427) | None. There is no `NvidiaThinkProvider` in `Models/Agent/v2/WebSocket/Providers/`. | **Pending** | New record with `type`, `version`, `model`, `temperature`, `reasoning_mode`, a `GroqThinkProvider`-style omit-when-null serialization test, and a gated SettingsApplied test. |
+| Think models catalog `nvidia` and `deepgram` variants, discriminated on `provider` (#1427, #1435) | `AgentThinkModelsResponse`, `AgentThinkModel` (`id`, `name`, `provider` as strings) | Supported, no test yet | Every variant has the same three fields, so the flat model reads them. Add a fixture case in `AgentCatalogClientTests` with `nvidia` and `deepgram` entries. |
+| Voice Agent Deepgram speak provider, `version: v2` and `flux-*` voices (#1414) | `DeepgramSpeakProvider` (`Version`, `Model` as strings) | Supported | Model names are strings, so new voices need no change. Add one serialization case for `version: v2` with a `flux-*` model. |
+| `think.endpoint` rules (#1427) | `Endpoint` (`URL`, `Headers` nullable) | Supported | Wire shape unchanged. The server now rejects a `deepgram` provider that has an endpoint (`INVALID_SETTINGS`), and `headers` is optional. Document this in the examples, no model change. |
+| `UpdatePrompt` appends to the current system prompt (#1308) | `UpdatePromptSchema` | Supported | Wire shape unchanged. Description-only change. Check README and `docs/codedocs` wording before claiming it replaces the prompt. |
+
+### Open gaps from the full spec audit (2026-12-08)
+
+Found by comparing every `deepgram-docs` route, query parameter and message
+type at `ecef023aa` with the SDK source. Response-body fields, enum values and
+nested response types were not audited. Rows stay **Pending** until a PR adds
+the model plus an exact wire regression test and moves the row up to the
+matrix above.
+
+| API surface | SDK model or client | Status | Required regression coverage |
+| --- | --- | --- | --- |
+| Voice Agent `InjectAgentMessage` field name and `behavior` | `InjectAgentMessageSchema` sends `content`; the spec field is `message`. No `behavior`. | **Pending** | The live Voice Agent accepts both `content` and `message` (tested 2026-12-08), so this is off-spec but not broken. Add `message` and `behavior` (`default`, `queue`, `interrupt`), decide whether `content` stays as an obsolete alias, and assert the exact frame. |
+| Voice Agent dynamic filler (`InjectAgentMessage` with `is_dynamic: true`, `behavior`) and the `DYNAMIC_FILLER_UNAVAILABLE` error | None | **Pending** | New schema plus extension method, exact-frame test, typed error dispatch, and a gated test that needs `agent.think_live`. |
+| `/v1/listen` WebSocket `ConfigureSuccess` and `ConfigureFailure` | `Models/Listen/v2/WebSocket` has `ConfigureSchema` only | **Pending** | Response models, dispatch through the typed events, and a gated live Configure round trip. |
+| Flux STT (`/v2/listen`) `Warning` message | None. `ErrorResponse` covers `FatalError` only. | **Pending** | Response model with `code`, `description`, `request_id` and `sequence_id`, typed dispatch, and a forward-compat test with no subscriber. |
+| `/v1/speak` WebSocket `speed` and `mip_opt_out` query parameters | `Models/Speak/v1/WebSocket/SpeakSchema.cs` | **Pending** | Exact connection-query serialization, omission when unset, and a gated live stream. |
+| Self-hosted distribution credentials route | `Clients/SelfHosted/v1/Client.cs` uses `onprem/distribution/credentials`, which is not in the spec. `DistributionCredentialsClient` uses `self-hosted/distribution/credentials`. | **Pending** | Decide which client is canonical, mark the other obsolete, and assert the request URI for every method. |
+
 The expanded Flux TTS voice roster is not listed as a gap. The .NET SDK accepts
 model names as strings, so newly listed server models work without a generated
 enum update.
@@ -53,6 +88,10 @@ the ordinary test job and fails when a recorded field or its wire name disappear
    streaming schemas.
 3. **Voice Agent Think Live:** add settings, control and event types, function
    filler options, and conversational behavior.
+4. **NVIDIA Think provider:** add `NvidiaThinkProvider`, then the catalog and
+   Flux speak fixture cases from "Spec changes since 229defd".
+5. **Open gaps from the full audit:** work through the Pending rows in "Open
+   gaps from the full spec audit", one focused PR per row.
 
 Each implementation PR must update this matrix from `Pending` to `Supported`
 and link its focused unit tests. Use additive public models and omit unset
