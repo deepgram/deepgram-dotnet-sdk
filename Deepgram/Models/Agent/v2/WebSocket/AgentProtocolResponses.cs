@@ -130,12 +130,14 @@ public record LatencyReportResponse
 }
 
 /// <summary>
-/// Values of <see cref="AgentWarningResponse.Code"/> that the Voice Agent documents.
+/// Selected values of <see cref="AgentWarningResponse.Code"/>. The server can send other codes,
+/// so compare <see cref="AgentWarningResponse.Code"/> as a string and tolerate unknown values.
 /// </summary>
 public static class AgentWarningCodes
 {
     /// <summary>
-    /// A dynamic filler request produced no line, so nothing was spoken.
+    /// A dynamic filler request produced no line, so nothing was spoken. The server also sends it
+    /// when <c>agent.think_live</c> is not configured.
     /// </summary>
     public const string DynamicFillerUnavailable = "DYNAMIC_FILLER_UNAVAILABLE";
 }

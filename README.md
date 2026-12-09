@@ -938,8 +938,8 @@ await agentClient.SendForceEndTurn(); // Requires a Flux STT listen provider and
 // While a slow tool call is pending, ask the Think Live model for a short filler line.
 // Requires ThinkLive in the settings. If no line can be produced, nothing is spoken and
 // the server sends a Warning with code AgentWarningCodes.DynamicFillerUnavailable.
-// Behavior "queue" (as in the Deepgram spec's example) speaks the line after the current turn
-// finishes. With the default behavior the server answers InjectionRefused if a turn is in progress.
+// Behavior is "default", "queue" or "interrupt"; "queue" is the value the Deepgram spec's example
+// uses. See the Voice Agent docs for how each behaves while a turn is in progress.
 await agentClient.SendInjectDynamicAgentMessage(new AgentInjectDynamicAgentMessageSchema
 {
     Behavior = "queue",
