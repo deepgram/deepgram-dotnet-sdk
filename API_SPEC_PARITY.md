@@ -68,14 +68,17 @@ matrix above.
 | Voice Agent dynamic filler (`InjectAgentMessage` with `is_dynamic: true`, `behavior`) and the `DYNAMIC_FILLER_UNAVAILABLE` error | None | **Pending** | New schema plus extension method, exact-frame test, typed error dispatch, and a gated test that needs `agent.think_live`. |
 | `/v1/listen` WebSocket `ConfigureSuccess` and `ConfigureFailure` | `Models/Listen/v2/WebSocket` has `ConfigureSchema` only | **Pending** | Response models, dispatch through the typed events, and a gated live Configure round trip. |
 | Flux STT (`/v2/listen`) `Warning` message | None. `ErrorResponse` covers `FatalError` only. | **Pending** | Response model with `code`, `description`, `request_id` and `sequence_id`, typed dispatch, and a forward-compat test with no subscriber. |
-| `/v1/speak` WebSocket `speed` and `mip_opt_out` query parameters | `Models/Speak/v1/WebSocket/SpeakSchema.cs` | **Pending** | Exact connection-query serialization, omission when unset, and a gated live stream. |
 
 Checked and not gaps: `AgentInjectAgentMessageSchema` (the type
 `SendInjectAgentMessage` accepts) already sends `message` and `behavior`; the
 older `InjectAgentMessageSchema` that sends `content` is not referenced by any
 client. `ClientFactory.CreateSelfHostedClient` is already `[Obsolete]` and
 points to the client that uses the spec route
-`self-hosted/distribution/credentials`.
+`self-hosted/distribution/credentials`. The `/v1/speak` WebSocket
+`speed` and `mip_opt_out` parameters are already on
+`Models/Speak/v2/WebSocket/SpeakSchema.cs`, which is the schema the current
+`SpeakWebSocketClient` uses; the `Models/Speak/v1/WebSocket` copy belongs to the
+frozen, deprecated v1 client.
 
 The expanded Flux TTS voice roster is not listed as a gap. The .NET SDK accepts
 model names as strings, so newly listed server models work without a generated
