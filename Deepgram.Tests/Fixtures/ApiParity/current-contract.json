@@ -155,6 +155,31 @@
       "type": "Deepgram.Models.Agent.v2.WebSocket.AgentInjectDynamicAgentMessageSchema",
       "property": "Behavior",
       "wireName": "behavior"
+    },
+    {
+      "type": "Deepgram.Models.Agent.v2.WebSocket.NvidiaThinkProvider",
+      "property": "Type",
+      "wireName": "type"
+    },
+    {
+      "type": "Deepgram.Models.Agent.v2.WebSocket.NvidiaThinkProvider",
+      "property": "Version",
+      "wireName": "version"
+    },
+    {
+      "type": "Deepgram.Models.Agent.v2.WebSocket.NvidiaThinkProvider",
+      "property": "Model",
+      "wireName": "model"
+    },
+    {
+      "type": "Deepgram.Models.Agent.v2.WebSocket.NvidiaThinkProvider",
+      "property": "Temperature",
+      "wireName": "temperature"
+    },
+    {
+      "type": "Deepgram.Models.Agent.v2.WebSocket.NvidiaThinkProvider",
+      "property": "ReasoningMode",
+      "wireName": "reasoning_mode"
     }
   ]
 }

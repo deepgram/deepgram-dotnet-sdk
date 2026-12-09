@@ -65,7 +65,7 @@ namespace SampleApp
                 };
 
                 // Reasoning. Swap in AnthropicThinkProvider, GoogleThinkProvider,
-                // GroqThinkProvider, AwsBedrockThinkProvider, or DeepgramThinkProvider as needed.
+                // GroqThinkProvider, NvidiaThinkProvider, AwsBedrockThinkProvider, or DeepgramThinkProvider as needed.
                 settings.Agent.Think = new Think
                 {
                     Provider = new OpenAiThinkProvider
