@@ -74,6 +74,44 @@ public class SpeakStreamingSpeedTests
     }
 
     [Test]
+    public void GetUri_Should_Send_MipOptOut_True_As_Lowercase()
+    {
+        var uri = Client.GetUri(_options, new SpeakSchema { Model = "aura-2-thalia-en", MipOptOut = true });
+
+        uri.Query.Should().Contain("mip_opt_out=true");
+    }
+
+    [Test]
+    public void GetUri_Should_Send_MipOptOut_False_When_Explicitly_Set()
+    {
+        // false is the server default, but an explicit false must still reach the wire.
+        var uri = Client.GetUri(_options, new SpeakSchema { Model = "aura-2-thalia-en", MipOptOut = false });
+
+        uri.Query.Should().Contain("mip_opt_out=false");
+    }
+
+    [Test]
+    public void GetUri_Should_Omit_MipOptOut_When_Unset()
+    {
+        var uri = Client.GetUri(_options, new SpeakSchema { Model = "aura-2-thalia-en" });
+
+        uri.Query.Should().NotContain("mip_opt_out");
+    }
+
+    [Test]
+    public void SpeakSchema_Should_Round_Trip_MipOptOut()
+    {
+        var json = new SpeakSchema { Model = "aura-2-thalia-en", MipOptOut = true }.ToString();
+
+        using (new AssertionScope())
+        {
+            JsonDocument.Parse(json).RootElement.GetProperty("mip_opt_out").GetBoolean().Should().BeTrue();
+            JsonSerializer.Deserialize<SpeakSchema>(json)!.MipOptOut.Should().BeTrue();
+            new SpeakSchema { Model = "aura-2-thalia-en" }.ToString().Should().NotContain("mip_opt_out");
+        }
+    }
+
+    [Test]
     public void SpeakSchema_Should_Round_Trip_Speed()
     {
         var json = new SpeakSchema { Model = "aura-2-thalia-en", Speed = 1.5 }.ToString();
