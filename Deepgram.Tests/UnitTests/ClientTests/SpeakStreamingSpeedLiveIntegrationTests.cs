@@ -46,7 +46,7 @@ public class SpeakStreamingSpeedLiveIntegrationTests
             Speed = speed,
             MipOptOut = mipOptOut,
         });
-        connected.Should().BeTrue("the live Speak endpoint must accept the speed parameter");
+        connected.Should().BeTrue($"the live Speak endpoint must accept speed {speed} with mip_opt_out {(mipOptOut?.ToString() ?? "unset")}");
 
         client.SpeakWithText("Deepgram streaming speed control.");
         client.Flush();

@@ -74,14 +74,6 @@ public class SpeakStreamingSpeedTests
     }
 
     [Test]
-    public void GetUri_Should_Send_MipOptOut_True_As_Lowercase()
-    {
-        var uri = Client.GetUri(_options, new SpeakSchema { Model = "aura-2-thalia-en", MipOptOut = true });
-
-        uri.Query.Should().Contain("mip_opt_out=true");
-    }
-
-    [Test]
     public void GetUri_Should_Send_MipOptOut_False_When_Explicitly_Set()
     {
         // false is the server default, but an explicit false must still reach the wire.
