@@ -13,6 +13,9 @@ SDK changes do not automatically reach C#. Use this document to keep the public
   (`2026-11-10`). The 14 rows below were implemented against it, and the
   snapshot-to-snapshot diff is recorded under "Spec changes since 229defd".
 - **.NET SDK baseline:** `7.7.0` plus unreleased `main` (verified at `9d63d72`; tag `7.7.0` is `4c98eb9`)
+- **Contract fixture:** `Deepgram.Tests/Fixtures/ApiParity/current-contract.json` keeps its own
+  `specSnapshot` (`229defd`), which no test compares with the snapshot above. It
+  records the wire fields of implemented rows, so it only changes when a row does.
 - **Generated SDKs:** reviewed against `229defd` only (Java `0.11.5`,
   JavaScript `5.20.0`, Python `7.19.0`). They have not been re-reviewed against
   `ecef023aa`.
@@ -50,8 +53,8 @@ changed.
 | API surface | SDK model or client | Status | Required regression coverage |
 | --- | --- | --- | --- |
 | Voice Agent NVIDIA Think provider (`type: nvidia`, #1308) | No typed model: there is no `NvidiaThinkProvider` in `Models/Agent/v2/WebSocket/Providers/`. `Think.Provider` is `dynamic`, so an ad hoc object with `type: nvidia` can be sent today. | **Pending** | New record with `type`, `version`, `model`, `temperature`, `reasoning_mode`, a `GroqThinkProvider`-style omit-when-null serialization test, and a gated SettingsApplied test. |
-| Think models catalog `nvidia` and `deepgram` variants, discriminated on `provider` (#1427, #1435) | `AgentThinkModelsResponse`, `AgentThinkModel` (`id`, `name`, `provider` as strings) | Supported, no test yet | Every variant has the same three fields, so the flat model reads them. Add a fixture case in `AgentCatalogClientTests` with `nvidia` and `deepgram` entries. |
-| Voice Agent Deepgram speak provider, more `flux-*` voices (#1414; `version: v2` and `flux-*` voices already existed at `229defd`) | `DeepgramSpeakProvider` (`Version`, `Model` as strings) | Supported | Model names are strings, so new voices need no change. Add one serialization case for `version: v2` with a `flux-*` model. |
+| Think models catalog `nvidia` and `deepgram` variants, discriminated on `provider` (#1427, #1435) | `AgentThinkModelsResponse`, `AgentThinkModel` (`id`, `name`, `provider` as strings) | Supported (untested) | Every variant has the same three fields, so the flat model reads them. Add a fixture case in `AgentCatalogClientTests` with `nvidia` and `deepgram` entries. |
+| Voice Agent Deepgram speak provider, more `flux-*` voices (#1414; `version: v2` and `flux-*` voices already existed at `229defd`) | `DeepgramSpeakProvider` (`Version`, `Model` as strings) | Supported (untested) | Model names are strings, so new voices need no change. Add one serialization case for `version: v2` with a `flux-*` model. |
 | `think.endpoint` rules (#1308) | `Endpoint` (`URL`, `Headers` nullable) | Supported | Wire shape unchanged. The server now rejects a `deepgram` provider that has an endpoint (`INVALID_SETTINGS`), and `headers` is optional. Document this in the examples, no model change. |
 | `UpdatePrompt` appends to the current system prompt (#1308) | `AgentUpdatePromptSchema` | Supported | Wire shape unchanged. Description-only change. Check README and `docs/codedocs` wording before claiming it replaces the prompt. |
 
