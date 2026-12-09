@@ -767,6 +767,8 @@ public class Client : AbstractWebSocketClient, IFluxWarningClient
                 case FluxType.Warning:
                     if (_warningReceived == null)
                     {
+                        // Checked before deserializing, unlike the sibling cases: with no subscriber the
+                        // raw frame goes to Unhandled, which is what callers got before Warning was typed.
                         // Keep the pre-existing behavior for callers that never subscribed.
                         Log.Debug("ProcessTextMessage", "_warningReceived has no listeners. Invoking UnhandledResponse...");
                         InvokeUnhandled(response);

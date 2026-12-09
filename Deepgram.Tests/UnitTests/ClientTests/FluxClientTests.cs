@@ -788,6 +788,20 @@ public class FluxClientTests
     }
 
     [Test]
+    public async Task ProcessTextMessage_Should_Not_Throw_Or_Raise_For_A_Malformed_Warning()
+    {
+        var client = new FluxWebSocketClient(_apiKey, _options);
+        WarningResponse? received = null;
+        await client.Subscribe(new EventHandler<WarningResponse>((sender, e) => received = e));
+
+        var act = () => client.ProcessTextMessage(_webSocketReceiveResult, ToStream(
+            """{ "type": "Warning", "sequence_id": "not-a-number" }"""));
+
+        act.Should().NotThrow();
+        received.Should().BeNull();
+    }
+
+    [Test]
     public async Task ProcessTextMessage_Should_Deliver_Warning_As_Unhandled_Without_Subscribers()
     {
         var client = new FluxWebSocketClient(_apiKey, _options);
@@ -808,10 +822,10 @@ public class FluxClientTests
         WarningResponse? received = null;
         await client.Subscribe(new EventHandler<WarningResponse>((sender, e) => received = e));
 
-        ((Deepgram.Clients.Flux.WebSocket.Client)client).ProcessTextMessage(_webSocketReceiveResult, ToStream(
-            """{ "type": "Warning", "request_id": "req-1", "sequence_id": 7, "code": "FORCE_END_TURN_NO_ACTIVE_TURN", "description": "ignored" }"""));
-
         client.Should().BeOfType<FluxWebSocketClient>();
+        ((Deepgram.Clients.Flux.WebSocket.Client)client).ProcessTextMessage(_webSocketReceiveResult, ToStream(
+            """{ "type": "Warning", "request_id": "req-1", "sequence_id": 7, "code": "FORCE_END_TURN_NO_ACTIVE_TURN", "description": "Received ForceEndTurn while no turn was active; the request was ignored." }"""));
+
         received.Should().NotBeNull("a Warning must reach a subscriber registered through the IFluxWarningClient interface");
         received!.Code.Should().Be(FluxWarningCodes.ForceEndTurnNoActiveTurn);
     }
