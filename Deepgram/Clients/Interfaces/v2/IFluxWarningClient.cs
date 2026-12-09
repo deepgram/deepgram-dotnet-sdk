@@ -10,7 +10,9 @@ namespace Deepgram.Clients.Interfaces.v2;
 /// (PREVIEW) A Flux (v2 listen) WebSocket client that can also deliver typed Warning messages.
 /// Kept as a derived interface so <see cref="IFluxWebSocketClient"/> stays source compatible
 /// for existing implementers and mocks. Create one with
-/// <c>ClientFactory.CreateFluxWarningClient</c>.
+/// <c>ClientFactory.CreateFluxWarningClient</c>. The concrete <c>FluxWebSocketClient</c> exposes
+/// the same Subscribe directly. <c>SendForceEndTurn</c> stays on the concrete client until the
+/// 8.0 interface revision, which can fold this Subscribe into <see cref="IFluxWebSocketClient"/>.
 /// </summary>
 public interface IFluxWarningClient : IFluxWebSocketClient
 {

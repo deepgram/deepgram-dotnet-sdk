@@ -802,11 +802,18 @@ public class FluxClientTests
     }
 
     [Test]
-    public void ClientFactory_Should_Create_A_Warning_Capable_Flux_Client()
+    public async Task ClientFactory_Should_Create_A_Warning_Capable_Flux_Client()
     {
-        var client = ClientFactory.CreateFluxWarningClient(_apiKey, _options);
+        Deepgram.Clients.Interfaces.v2.IFluxWarningClient client = ClientFactory.CreateFluxWarningClient(_apiKey, _options);
+        WarningResponse? received = null;
+        await client.Subscribe(new EventHandler<WarningResponse>((sender, e) => received = e));
 
-        client.Should().BeAssignableTo<Deepgram.Clients.Interfaces.v2.IFluxWebSocketClient>();
+        ((Deepgram.Clients.Flux.WebSocket.Client)client).ProcessTextMessage(_webSocketReceiveResult, ToStream(
+            """{ "type": "Warning", "request_id": "req-1", "sequence_id": 7, "code": "FORCE_END_TURN_NO_ACTIVE_TURN", "description": "ignored" }"""));
+
+        client.Should().BeOfType<FluxWebSocketClient>();
+        received.Should().NotBeNull("a Warning must reach a subscriber registered through the IFluxWarningClient interface");
+        received!.Code.Should().Be(FluxWarningCodes.ForceEndTurnNoActiveTurn);
     }
 
     [Test]

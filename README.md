@@ -441,6 +441,8 @@ Library.Initialize();
 // Create Flux WebSocket client. The concrete type (rather than
 // ClientFactory.CreateFluxWebSocketClient(), which returns IFluxWebSocketClient) is used here
 // because SendForceEndTurn lives on the concrete client only until the 8.0 interface revision.
+// Subscribe to EventHandler<WarningResponse> to receive server warnings such as
+// FORCE_END_TURN_NO_ACTIVE_TURN (without a subscriber they arrive as UnhandledResponse).
 var fluxClient = new FluxWebSocketClient();
 // Set "DEEPGRAM_API_KEY" environment variable to your Deepgram API Key
 
