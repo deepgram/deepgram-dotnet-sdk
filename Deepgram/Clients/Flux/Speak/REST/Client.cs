@@ -6,6 +6,7 @@ using Deepgram.Abstractions.v2;
 using Deepgram.Clients.Interfaces.v2;
 using Deepgram.Models.Authenticate.v1;
 using Deepgram.Models.Flux.Speak.REST;
+using Deepgram.Utilities;
 
 namespace Deepgram.Clients.Flux.Speak.REST;
 
@@ -163,9 +164,9 @@ public class Client(string? apiKey = null, IDeepgramClientOptions? deepgramClien
     /// </summary>
     internal static string GetUri(IDeepgramClientOptions options)
     {
-        var baseAddress = options.BaseAddress;
+        var baseAddress = options.BaseAddress.Trim();
 
-        Regex regex = new Regex(@"\b(\/v[0-9]+)\b", RegexOptions.IgnoreCase);
+        Regex regex = UriPatterns.ApiVersionSegment;
         if (regex.IsMatch(baseAddress))
         {
             Log.Information("GetUri", $"BaseAddress contains API version: {baseAddress}");

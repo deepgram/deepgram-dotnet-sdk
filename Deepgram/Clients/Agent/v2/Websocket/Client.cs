@@ -8,6 +8,7 @@ using Deepgram.Models.Agent.v2.WebSocket;
 using Common = Deepgram.Models.Common.v2.WebSocket;
 using Deepgram.Clients.Interfaces.v2;
 using Deepgram.Models.Exceptions.v1;
+using Deepgram.Utilities;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Text.Json;
@@ -1345,7 +1346,7 @@ public class Client : AbstractWebSocketClient, IAgentProtocolClient
     /// </summary>
     internal static Uri GetUri(IDeepgramClientOptions options)
     {
-        var baseAddress = options.BaseAddress;
+        var baseAddress = options.BaseAddress.Trim();
 
         // if base address contains "api.deepgram.com", then replace with "agent.deepgram.com"
         // which is the default URI for the Agent API. This will preserve the wss or ws prefix.
@@ -1359,7 +1360,7 @@ public class Client : AbstractWebSocketClient, IAgentProtocolClient
         Log.Debug("GetUri", $"baseAddress: {baseAddress}");
 
         // if the base address has an v1, v2, etc remove it from the URI
-        Regex regex = new Regex(@"\b(\/v[0-9]+)\b", RegexOptions.IgnoreCase);
+        Regex regex = UriPatterns.ApiVersionSegment;
         if (regex.IsMatch(baseAddress))
         {
             Log.Information("GetUri", $"BaseAddress contains API version: {baseAddress}");

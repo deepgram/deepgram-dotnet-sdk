@@ -185,7 +185,14 @@ public class DeepgramHttpClientOptions : IDeepgramClientOptions, IAuthentication
             throw new ArgumentException(exStr);
         }
 
-        // base url
+        // base url (surrounding whitespace is tolerated, as it was before the scheme checks were anchored;
+        // a trailing slash is dropped so the API version is appended as /v1 rather than //v1)
+        BaseAddress = BaseAddress.Trim();
+        if (!BaseAddress.EndsWith("://", StringComparison.Ordinal))
+        {
+            // keep the // of a bare scheme so a malformed address still fails loudly
+            BaseAddress = BaseAddress.TrimEnd('/');
+        }
         Log.Debug("DeepgramHttpClientOptions", $"REST BaseAddress: {BaseAddress}");
 
         Regex regex = new Regex(@"\b(\/v[0-9]+)\b", RegexOptions.IgnoreCase);
@@ -196,8 +203,8 @@ public class DeepgramHttpClientOptions : IDeepgramClientOptions, IAuthentication
             Log.Debug("DeepgramHttpClientOptions", $"BaseAddress: {BaseAddress}");
         }
 
-        //checks for http:// https:// http https - https:// is include to ensure it is all stripped out and correctly formatted 
-        regex = new Regex(@"\b(http:\/\/|https:\/\/|http|https)\b", RegexOptions.IgnoreCase);
+        // Ensure BaseAddress starts with an http:// or https:// scheme prefix
+        regex = new Regex(@"^https?:\/\/", RegexOptions.IgnoreCase);
         if (!regex.IsMatch(BaseAddress))
         {
             Log.Information("DeepgramHttpClientOptions", $"BaseAddress contains no protocol: {BaseAddress}");

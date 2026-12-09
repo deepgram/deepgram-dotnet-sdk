@@ -10,6 +10,7 @@ using Deepgram.Models.Flux.Speak.WebSocket;
 using Common = Deepgram.Models.Common.v2.WebSocket;
 using Deepgram.Clients.Interfaces.v2;
 using Deepgram.Models.Exceptions.v1;
+using Deepgram.Utilities;
 
 namespace Deepgram.Clients.Flux.Speak.WebSocket;
 
@@ -1013,11 +1014,11 @@ public class Client : AbstractWebSocketClient, IFluxSpeakWebSocketClient
     /// </summary>
     internal static Uri GetUri(IDeepgramClientOptions options, SpeakSchema parameter, Dictionary<string, string>? addons = null)
     {
-        var baseAddress = options.BaseAddress;
+        var baseAddress = options.BaseAddress.Trim();
 
         // If the base address carries an API version (the SDK default appends /v1), remove it.
         // Flux TTS lives on /v2/speak; the version is part of UriSegments.SPEAK_V2.
-        Regex regex = new Regex(@"\b(\/v[0-9]+)\b", RegexOptions.IgnoreCase);
+        Regex regex = UriPatterns.ApiVersionSegment;
         if (regex.IsMatch(baseAddress))
         {
             Log.Information("GetUri", $"BaseAddress contains API version: {baseAddress}");

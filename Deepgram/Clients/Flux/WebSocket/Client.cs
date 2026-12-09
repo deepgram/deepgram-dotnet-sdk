@@ -11,6 +11,7 @@ using Deepgram.Models.Flux.WebSocket;
 using Common = Deepgram.Models.Common.v2.WebSocket;
 using Deepgram.Clients.Interfaces.v2;
 using Deepgram.Models.Exceptions.v1;
+using Deepgram.Utilities;
 
 namespace Deepgram.Clients.Flux.WebSocket;
 
@@ -808,12 +809,12 @@ public class Client : AbstractWebSocketClient, IFluxWebSocketClient
     /// </summary>
     internal static Uri GetUri(IDeepgramClientOptions options, FluxSchema parameter, Dictionary<string, string>? addons = null)
     {
-        var baseAddress = options.BaseAddress;
+        var baseAddress = options.BaseAddress.Trim();
 
         // If the base address carries an API version (the SDK default appends /v1), remove it.
         // Flux lives on /v2/listen; the version is part of UriSegments.LISTEN_V2. This follows
         // the same pattern the Agent client uses for its own endpoint.
-        Regex regex = new Regex(@"\b(\/v[0-9]+)\b", RegexOptions.IgnoreCase);
+        Regex regex = UriPatterns.ApiVersionSegment;
         if (regex.IsMatch(baseAddress))
         {
             Log.Information("GetUri", $"BaseAddress contains API version: {baseAddress}");
