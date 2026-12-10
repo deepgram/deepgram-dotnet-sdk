@@ -65,6 +65,7 @@ Power your apps with world-class speech and Language AI models.
     - [Get All Project Models](#get-all-project-models)
     - [Get Model](#get-model)
   - [Self-Hosted Distribution Credentials](#self-hosted-distribution-credentials)
+  - [Local and on-device servers](#local-and-on-device-servers)
   - [Logging](#logging)
   - [Backwards Compatibility](#backwards-compatibility)
   - [Development and Contributing](#development-and-contributing)
@@ -1647,6 +1648,48 @@ calls the older `onprem/distribution/credentials` route, which still responds bu
 in the API reference. Use `CreateSelfHostedDistributionCredentialsClient()` for new code.
 
 [See our API reference for more info](https://developers.deepgram.com/reference/self-hosted/distribution-credentials/list).
+
+## Local and on-device servers
+
+The WebSocket clients can talk to a Deepgram-compatible server on the same machine, such as a
+self-hosted or on-device deployment. Point `BaseAddress` at the server and set `OnPrem` so the
+client does not require an API key:
+
+```csharp
+using Deepgram;
+using Deepgram.Models.Authenticate.v1;
+using Deepgram.Models.Flux.WebSocket;
+
+var options = new DeepgramWsClientOptions(baseAddress: "ws://127.0.0.1:8320", onPrem: true);
+var flux = ClientFactory.CreateFluxWebSocketClient(options: options);
+
+await flux.Connect(new FluxSchema
+{
+    Model = "flux-general-multi",
+    Encoding = "linear16",
+    SampleRate = 16000,
+});
+```
+
+- **Credentials.** Without an API key or access token, the options constructor throws an
+  `ArgumentException` unless `OnPrem` is `true`. With `OnPrem` and no credentials, no
+  `Authorization` header is sent. If you pass a key, it is sent as `Authorization: token <key>`.
+- **Plain `ws://`.** Use a `ws://` address for a server without TLS. A WebSocket `BaseAddress`
+  that starts with `http://` or `https://` is rewritten to `wss://`, so `http://127.0.0.1:8320`
+  would try TLS and fail to connect.
+- **Paths.** The base address gets `/v1` appended, and each client then builds its own path:
+  `/v2/listen` (Flux), `/v1/listen` (Listen), `/v1/speak` (Aura streaming) and
+  `/v1/agent/converse` (Voice Agent). Flux sends only the query parameters you set, so a server
+  that rejects unknown parameters sees nothing extra. The Voice Agent `Settings` message also
+  carries `mip_opt_out` and `language` even when you set neither.
+- **Server-specific messages.** A server may send message types this SDK has no type for. The
+  Flux and Voice Agent clients raise them through the `Unhandled` event, with the original JSON in
+  `Raw`. To send a message the SDK has no method for, use `SendMessageImmediately` with the UTF-8
+  bytes of the JSON; it goes out as a text frame.
+- **Busy servers.** A server that admits one stream at a time can reject the upgrade with HTTP
+  429. See [WebSocket handshake errors](#websocket-handshake-errors).
+
+Which routes, models and parameters work is decided by the server, not by the SDK.
 
 ## Logging
 
