@@ -55,7 +55,7 @@ enum update. The same applies to versioned Flux STT model names: the SDK sends
 `FluxSchema.Model` unchanged and does not validate it.
 
 Flux STT `model_info` is nullable because the specification does not list it as
-required and older self-hosted servers do not send it. Whether it becomes
+required and the server can send no model information. Whether it becomes
 required, and how a retired `-v1.0` model name behaves, are open; the SDK makes
 no assumption about either.
 

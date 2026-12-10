@@ -506,7 +506,7 @@ Audio sent while the client is disconnected can stay queued and be sent on the n
 
 `FluxSchema.Model` is a plain string sent unchanged. A bare name (`flux-general-en`, `flux-general-multi`) uses the current default version; a versioned name such as `flux-general-en-v1.5` or `flux-general-multi-v1.5` pins an exact model. `Keyterm` and `LanguageHint` work the same way with a versioned name, and `LanguageHint` applies to `flux-general-multi` and its versioned names.
 
-The `Connected` message can report the model that served the stream:
+The `Connected` message can list the models serving this request:
 
 ```csharp
 await fluxClient.Subscribe(new EventHandler<ConnectedResponse>((sender, e) =>
@@ -518,7 +518,7 @@ await fluxClient.Subscribe(new EventHandler<ConnectedResponse>((sender, e) =>
 }));
 ```
 
-`ModelInfo` is null when the server sends no model information; older self-hosted servers do not send it.
+`ModelInfo` is null when the server sends no model information.
 
 ### `SendForceEndTurn` availability (7.1.0)
 

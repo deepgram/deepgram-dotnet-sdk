@@ -16,7 +16,7 @@ public class FluxSchema
     /// "flux-general-multi" (multilingual), to use the current default version, or a versioned
     /// name such as "flux-general-en-v1.5" or "flux-general-multi-v1.5" to pin an exact model.
     /// The value is sent as-is, so any model name the server accepts works.
-    /// <see cref="ConnectedResponse.ModelInfo"/> can report the model that served the stream.
+    /// <see cref="ConnectedResponse.ModelInfo"/> can list the models serving this request.
     /// Connect throws a DeepgramException when not set.
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
