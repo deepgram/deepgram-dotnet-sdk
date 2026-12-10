@@ -27,8 +27,8 @@ namespace SampleApp
                 await fluxClient.Subscribe(new EventHandler<ConnectedResponse>((sender, e) =>
                 {
                     Console.WriteLine($"Connected. Request ID: {e.RequestId}");
-                    // model_info names the model serving the stream. Older self-hosted servers do
-                    // not send it, so ModelInfo can be null.
+                    // model_info lists the models serving this request. ModelInfo is null
+                    // when the server sends no model information.
                     foreach (var model in e.ModelInfo ?? new List<FluxModelInfo>())
                     {
                         Console.WriteLine($"Serving model: {model.Name} ({model.Uuid})");
