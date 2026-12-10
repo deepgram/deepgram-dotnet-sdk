@@ -8,11 +8,11 @@ SDK changes do not automatically reach C#. Use this document to keep the public
 
 - **API definitions:** `deepgram/deepgram-docs`
 - **Reviewed spec snapshot:** `ecef023aaf811e314e52e3f8cb9c3fc4de4064c8`
-  (`2026-12-08`, `deepgram-docs` `origin/main`)
+  (`2026-12-08`, the latest commit touching `api/specs` on `deepgram-docs` `origin/main` as of 2026-12-09)
 - **Previous snapshot:** `229defd4c32f220af07902c24efca5e94b4c47a4`
   (`2026-11-10`). The 14 rows below were implemented against it, and the
   snapshot-to-snapshot diff is recorded under "Spec changes since 229defd".
-- **.NET SDK baseline:** `7.7.0` plus unreleased `main` (verified at `9d63d72`; tag `7.7.0` is `4c98eb9`)
+- **.NET SDK baseline:** `7.7.0` (tag `4c98eb9`) plus unreleased `main`, verified on 2026-12-09
 - **Contract fixture:** `Deepgram.Tests/Fixtures/ApiParity/current-contract.json` keeps its own
   `specSnapshot` (`229defd`), which no test compares with the snapshot above. It
   records the wire fields of implemented rows, so it only changes when a row does.
