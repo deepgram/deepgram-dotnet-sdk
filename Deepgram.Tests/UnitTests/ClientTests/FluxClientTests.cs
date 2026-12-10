@@ -823,6 +823,9 @@ public class FluxClientTests
         await client.Subscribe(new EventHandler<WarningResponse>((sender, e) => received = e));
 
         client.Should().BeOfType<FluxWebSocketClient>();
+        // SendForceEndTurn is callable through the interface with no cast. Not connected, so it is a no-op.
+        var sendThroughInterface = () => client.SendForceEndTurn();
+        await sendThroughInterface.Should().NotThrowAsync();
         ((Deepgram.Clients.Flux.WebSocket.Client)client).ProcessTextMessage(_webSocketReceiveResult, ToStream(
             """{ "type": "Warning", "request_id": "req-1", "sequence_id": 7, "code": "FORCE_END_TURN_NO_ACTIVE_TURN", "description": "Received ForceEndTurn while no turn was active; the request was ignored." }"""));
 

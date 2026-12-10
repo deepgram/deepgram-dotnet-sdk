@@ -429,7 +429,7 @@ new client for the new connection.
 
 Transcribe conversational audio with contextual turn detection using [Deepgram Flux](https://developers.deepgram.com/docs/flux/quickstart). Instead of interim/final results, Flux delivers `TurnInfo` events that track the turn lifecycle (`StartOfTurn`, `Update`, `EagerEndOfTurn`, `TurnResumed`, `EndOfTurn`) — ideal for voice agents that need to know when a speaker is done talking.
 
-Flux accepts only three control messages (`CloseStream`, `Configure`, and `ForceEndTurn`); the classic streaming `KeepAlive`/`Finalize` messages do not apply. Send `ForceEndTurn` (via `SendForceEndTurn()` on the concrete `FluxWebSocketClient`) to end the current turn on your own signal — the resulting `EndOfTurn` carries `Trigger` = `"manual"` — and set `EotThreshold` to `1.0` to [bring your own turn detection](https://developers.deepgram.com/docs/flux/own-turn-detection).
+Flux accepts only three control messages (`CloseStream`, `Configure`, and `ForceEndTurn`); the classic streaming `KeepAlive`/`Finalize` messages do not apply. Send `ForceEndTurn` (via `SendForceEndTurn()` on `FluxWebSocketClient` or on `IFluxWarningClient` from `ClientFactory.CreateFluxWarningClient()`) to end the current turn on your own signal — the resulting `EndOfTurn` carries `Trigger` = `"manual"` — and set `EotThreshold` to `1.0` to [bring your own turn detection](https://developers.deepgram.com/docs/flux/own-turn-detection).
 
 ```csharp
 using Deepgram;
@@ -444,7 +444,8 @@ Library.Initialize();
 // Subscribe to EventHandler<WarningResponse> to receive server warnings such as
 // FORCE_END_TURN_NO_ACTIVE_TURN (without a subscriber they arrive as UnhandledResponse). If you
 // hold an IFluxWebSocketClient from ClientFactory.CreateFluxWebSocketClient(), use
-// ClientFactory.CreateFluxWarningClient() instead to get the same Subscribe on the interface.
+// ClientFactory.CreateFluxWarningClient() instead: IFluxWarningClient has the Warning Subscribe and
+// SendForceEndTurn, so no cast is needed.
 var fluxClient = new FluxWebSocketClient();
 // Set "DEEPGRAM_API_KEY" environment variable to your Deepgram API Key
 

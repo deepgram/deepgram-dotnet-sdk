@@ -11,11 +11,19 @@ namespace Deepgram.Clients.Interfaces.v2;
 /// Kept as a derived interface so <see cref="IFluxWebSocketClient"/> stays source compatible
 /// for existing implementers and mocks. Create one with
 /// <c>ClientFactory.CreateFluxWarningClient</c>. The concrete <c>FluxWebSocketClient</c> exposes
-/// the same Subscribe directly. <c>SendForceEndTurn</c> stays on the concrete client until the
-/// 8.0 interface revision, which can fold this Subscribe into <see cref="IFluxWebSocketClient"/>.
+/// the same members directly. This interface also carries <c>SendForceEndTurn</c>, the call that
+/// produces the FORCE_END_TURN_NO_ACTIVE_TURN warning, so interface-typed code needs no cast.
+/// The 8.0 interface revision can fold both members into <see cref="IFluxWebSocketClient"/>.
 /// </summary>
 public interface IFluxWarningClient : IFluxWebSocketClient
 {
+    /// <summary>
+    /// Flushes queued audio, then sends ForceEndTurn to end the current turn on your own signal.
+    /// When no turn is active the server ignores it and replies with a Warning (code
+    /// FORCE_END_TURN_NO_ACTIVE_TURN). Same behavior as the concrete client's method.
+    /// </summary>
+    public Task SendForceEndTurn();
+
     /// <summary>
     /// Subscribe to a Warning event from the Deepgram API, for example
     /// <see cref="FluxWarningCodes.ForceEndTurnNoActiveTurn"/>. The connection stays open.
