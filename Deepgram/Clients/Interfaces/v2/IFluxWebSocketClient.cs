@@ -144,9 +144,9 @@ public interface IFluxWebSocketClient
     public Task SendConfigure(ConfigureSchema configure);
 
     // NOTE: SendForceEndTurn intentionally lives on the concrete
-    // Deepgram.Clients.Flux.WebSocket.Client only, not on this interface. This interface
-    // shipped in 7.0.0, and adding a member would source-break third-party implementations
-    // in a 7.x release; the member will be added here in 8.0.
+    // Deepgram.Clients.Flux.WebSocket.Client and on IFluxWarningClient (added in 7.x), not on this
+    // interface. This interface shipped in 7.0.0, and adding a member would source-break
+    // third-party implementations in a 7.x release; the member will be added here in 8.0.
 
     /// <summary>
     /// Sends a CloseStream message to Deepgram and waits briefly for the final results

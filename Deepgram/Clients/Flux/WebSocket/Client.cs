@@ -242,7 +242,8 @@ public class Client : AbstractWebSocketClient, IFluxWarningClient
     /// <summary>
     /// Subscribe to a Warning event from the Deepgram API. A warning means the server ignored
     /// a request (for example FORCE_END_TURN_NO_ACTIVE_TURN) and kept the connection open.
-    /// Without a subscriber, warnings arrive as Unhandled.
+    /// Without a subscriber, warnings arrive as Unhandled. As with the other typed Flux events, a
+    /// frame that cannot be deserialized while a subscriber exists is logged and dropped.
     /// </summary>
     /// <param name="eventHandler"></param>
     /// <returns>True if successful</returns>
