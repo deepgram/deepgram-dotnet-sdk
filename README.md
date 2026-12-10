@@ -289,7 +289,7 @@ await liveClient.Connect(liveSchema);
 // over-limit update with ConfigureFailure code CONFIGURE_KEYTERM_LIMIT_EXCEEDED. The server answers
 // every Configure with ConfigureSuccess or ConfigureFailure. Subscribe to both on a client from
 // ClientFactory.CreateListenConfigureClient (IListenConfigureClient), or cast the client from
-// CreateListenWebSocketClient to IListenConfigureClient; with no subscriber they arrive as Unhandled.
+// CreateListenWebSocketClient() (latest version only) to IListenConfigureClient; with no subscriber they arrive as Unhandled.
 // Details: https://developers.deepgram.com/docs/configure
 await liveClient.SendConfigure(new ConfigureSchema
 {

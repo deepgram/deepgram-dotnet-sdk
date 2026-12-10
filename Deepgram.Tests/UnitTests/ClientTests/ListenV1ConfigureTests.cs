@@ -346,8 +346,23 @@ public class ListenV1ConfigureTests
 
         public async ValueTask DisposeAsync()
         {
-            _listener.Close();
-            await _serve.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(false);
+            // The serve loop can dispose the accepted socket while the listener is closing, which
+            // surfaces as ObjectDisposedException. That is teardown noise, not a test failure.
+            try
+            {
+                _listener.Close();
+            }
+            catch (ObjectDisposedException)
+            {
+            }
+
+            try
+            {
+                await _serve.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(false);
+            }
+            catch (ObjectDisposedException)
+            {
+            }
         }
     }
 }

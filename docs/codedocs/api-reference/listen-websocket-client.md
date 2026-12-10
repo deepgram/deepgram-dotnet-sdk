@@ -3,7 +3,7 @@ title: "ListenWebSocketClient"
 description: "Live transcription connection lifecycle, event subscriptions, and audio send methods."
 ---
 
-Source files: `Deepgram/ListenWebSocketClient.cs`, `Deepgram/ListenWebSocketClientExtensions.cs`, `Deepgram/Clients/Interfaces/v2/IListenWebSocketClient.cs`, `Deepgram/Clients/Listen/v2/WebSocket/Client.cs`.
+Source files: `Deepgram/ListenWebSocketClient.cs`, `Deepgram/ListenWebSocketClientExtensions.cs`, `Deepgram/Clients/Interfaces/v2/IListenWebSocketClient.cs`, `Deepgram/Clients/Interfaces/v2/IListenConfigureClient.cs`, `Deepgram/Clients/Listen/v2/WebSocket/Client.cs`.
 
 Import paths:
 
@@ -129,6 +129,10 @@ var failureCode = await done.Task.WaitAsync(TimeSpan.FromSeconds(10)); // null m
 A rejection leaves the stream open on its previous settings. `ConfigureSuccess` echoes only the
 fields the Configure replaced; `Keyterms` is an empty list when they were cleared (observed against
 `api.deepgram.com`; the spec does not state this).
+
+The Flux client has same-named `ConfigureSuccessResponse` and `ConfigureFailureResponse` types in
+`Deepgram.Models.Flux.WebSocket`. If a file imports both namespaces, qualify the type or use a using
+alias to avoid CS0104.
 
 ## Key `LiveSchema` fields
 
