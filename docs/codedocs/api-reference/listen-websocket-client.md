@@ -3,7 +3,7 @@ title: "ListenWebSocketClient"
 description: "Live transcription connection lifecycle, event subscriptions, and audio send methods."
 ---
 
-Source files: `Deepgram/ListenWebSocketClient.cs`, `Deepgram/ListenWebSocketClientExtensions.cs`, `Deepgram/Clients/Interfaces/v2/IListenWebSocketClient.cs`, `Deepgram/Clients/Listen/v2/WebSocket/Client.cs`.
+Source files: `Deepgram/ListenWebSocketClient.cs`, `Deepgram/ListenWebSocketClientExtensions.cs`, `Deepgram/Clients/Interfaces/v2/IListenWebSocketClient.cs`, `Deepgram/Clients/Interfaces/v2/IListenConfigureClient.cs`, `Deepgram/Clients/Listen/v2/WebSocket/Client.cs`.
 
 Import paths:
 
@@ -50,6 +50,9 @@ Task<bool> Subscribe(EventHandler<SpeechStartedResponse> eventHandler)
 Task<bool> Subscribe(EventHandler<CloseResponse> eventHandler)
 Task<bool> Subscribe(EventHandler<UnhandledResponse> eventHandler)
 Task<bool> Subscribe(EventHandler<ErrorResponse> eventHandler)
+// Only on IListenConfigureClient (ClientFactory.CreateListenConfigureClient):
+Task<bool> Subscribe(EventHandler<ConfigureSuccessResponse> eventHandler)
+Task<bool> Subscribe(EventHandler<ConfigureFailureResponse> eventHandler)
 ```
 
 ### Send and control methods
@@ -87,14 +90,49 @@ await client.SendConfigure(new ConfigureSchema
 
 An empty `Keyterms` list clears the active list; `null` leaves it unchanged. Keyterm updates work
 on Nova-3 streams on `api.deepgram.com`. They are not yet available on the EU, Australia, or India
-regional hosts, and as of October 2026 the EU host accepts a keyterm update without an Error, so do
-not rely on an Error to detect an unsupported host. A successful update has no acknowledgement.
-Most rejections arrive as an Error response with a `Variant` and, when one applies, a `Code`, for
-example `InvalidConfigureMessage` / `KeytermsNotSupported` (keyterms on a model other than
-Nova-3); the stream keeps its previous settings. Keep each keyterm update under the 500-token limit
-and check the list size before sending; the SDK does not check it. As of October 2026, an
-over-limit update does not return an Error: transcription stops, and the server closes the stream
-with `1011 (NET-0000)` after about 30 seconds.
+regional hosts, and this SDK has not been checked against those hosts.
+
+The server answers every Configure with one `ConfigureSuccess` or `ConfigureFailure` (checked
+against `api.deepgram.com` in December 2026). Subscribe to them on a client from
+`ClientFactory.CreateListenConfigureClient` (`IListenConfigureClient`). With no subscriber they still
+arrive as Unhandled, as before.
+
+```csharp
+var client = ClientFactory.CreateListenConfigureClient(apiKey);
+await client.Subscribe(new EventHandler<ConfigureSuccessResponse>((_, e) =>
+    Console.WriteLine($"Configure applied, keyterms {e.Keyterms?.Count}")));
+await client.Subscribe(new EventHandler<ConfigureFailureResponse>((_, e) =>
+    Console.Error.WriteLine($"Configure rejected: {e.Code} {e.Description}")));
+```
+
+`request_id` in these responses is the id of the stream, not of one Configure (observed on
+`api.deepgram.com`; the spec does not say). Match a response to a Configure by order: send one
+Configure, wait for its response, then send the next. A second Configure sent while one is pending
+fails with `AlreadyPending`.
+
+```csharp
+var done = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+await client.Subscribe(new EventHandler<ConfigureSuccessResponse>((_, _) => done.TrySetResult(null)));
+await client.Subscribe(new EventHandler<ConfigureFailureResponse>((_, e) => done.TrySetResult(e.Code)));
+
+await client.SendConfigure(new ConfigureSchema { Keyterms = new List<string> { "Deepgram" } });
+var failureCode = await done.Task.WaitAsync(TimeSpan.FromSeconds(10)); // null means applied
+```
+
+| `ConfigureFailureCodes` | Meaning |
+| --- | --- |
+| `KeytermsNotSupported` | The stream's model is not Nova-3. |
+| `KeytermLimitExceeded` | The keyterms exceed 500 tokens. The SDK does not check this before sending. |
+| `AlreadyPending` | Another Configure is still awaiting its response. |
+| `InternalError` | The server failed to apply the configuration. |
+
+A rejection leaves the stream open on its previous settings. `ConfigureSuccess` echoes only the
+fields the Configure replaced; `Keyterms` is an empty list when they were cleared (observed against
+`api.deepgram.com`; the spec does not state this).
+
+The Flux client has same-named `ConfigureSuccessResponse` and `ConfigureFailureResponse` types in
+`Deepgram.Models.Flux.WebSocket`. If a file imports both namespaces, qualify the type or use a using
+alias to avoid CS0104.
 
 ## Key `LiveSchema` fields
 

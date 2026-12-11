@@ -32,6 +32,7 @@ public class ClientFactoryCoverageTests
             ClientFactory.CreateFluxSpeakWebSocketClient(ApiKey, WebSocketOptions).Should().BeAssignableTo<V2.IFluxSpeakWebSocketClient>();
             ClientFactory.CreateFluxSpeakRESTClient(ApiKey, HttpOptions).Should().BeAssignableTo<V2.IFluxSpeakRESTClient>();
             ClientFactory.CreateListenWebSocketClient(ApiKey, WebSocketOptions).Should().BeAssignableTo<V2.IListenWebSocketClient>();
+            ClientFactory.CreateListenConfigureClient(ApiKey, WebSocketOptions).Should().BeAssignableTo<V2.IListenConfigureClient>();
             ClientFactory.CreateListenRESTClient(ApiKey, HttpOptions).Should().BeAssignableTo<V1.IListenRESTClient>();
             ClientFactory.CreateManageClient(ApiKey, HttpOptions).Should().BeAssignableTo<V1.IManageClient>();
             ClientFactory.CreateManagementReportingClient(ApiKey, HttpOptions).Should().BeAssignableTo<V1.IManagementReportingClient>();

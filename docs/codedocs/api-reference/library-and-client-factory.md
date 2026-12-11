@@ -40,6 +40,7 @@ public static class ClientFactory
     public static IFluxSpeakRESTClient CreateFluxSpeakRESTClient(string apiKey = "", DeepgramHttpClientOptions? options = null, string? httpId = null);
     public static IFluxSpeakWebSocketClient CreateFluxSpeakWebSocketClient(string apiKey = "", DeepgramWsClientOptions? options = null);
     public static IListenWebSocketClient CreateListenWebSocketClient(string apiKey = "", DeepgramWsClientOptions? options = null);
+    public static IListenConfigureClient CreateListenConfigureClient(string apiKey = "", DeepgramWsClientOptions? options = null);
     public static IAuthClient CreateAuthClient(string apiKey = "", DeepgramHttpClientOptions? options = null, string? httpId = null);
     public static IManageClient CreateManageClient(string apiKey = "", DeepgramHttpClientOptions? options = null, string? httpId = null);
     public static IManagementReportingClient CreateManagementReportingClient(string apiKey = "", DeepgramHttpClientOptions? options = null, string? httpId = null);

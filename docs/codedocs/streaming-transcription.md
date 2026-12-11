@@ -167,12 +167,11 @@ await client.SendMessageImmediately(controlBytes);
 `SendConfigure` is the exception for a mid-stream `/v1/listen` Configure control: it drains queued
 audio before writing Configure immediately, so `client.Send(audio); await client.SendConfigure(...)`
 keeps the audio before the new configuration. Keyterm updates work on Nova-3 streams on
-`api.deepgram.com`. They are not yet available on the EU, Australia, or India regional hosts, and
-as of October 2026 the EU host accepts a keyterm update without an Error, so do not rely on an
-Error to detect an unsupported host. Keep each keyterm update under the 500-token limit and check
-the list size before sending; the SDK does not check it. As of October 2026, an over-limit update
-does not return an Error: transcription stops, and the server closes the stream with
-`1011 (NET-0000)` after about 30 seconds.
+`api.deepgram.com`. They are not yet available on the EU, Australia, or India regional hosts. The
+server answers each Configure with a `ConfigureSuccess` or `ConfigureFailure`; subscribe to them
+through `ClientFactory.CreateListenConfigureClient`. Keep each keyterm update under the 500-token
+limit and check the list size before sending; the SDK does not check it, and an over-limit update
+is answered with `ConfigureFailure` code `CONFIGURE_KEYTERM_LIMIT_EXCEEDED`.
 
 </Accordion>
 <Accordion title="Autoflush convenience vs explicit lifecycle control">

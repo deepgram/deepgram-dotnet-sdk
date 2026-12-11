@@ -180,6 +180,31 @@
       "type": "Deepgram.Models.Agent.v2.WebSocket.NvidiaThinkProvider",
       "property": "ReasoningMode",
       "wireName": "reasoning_mode"
+    },
+    {
+      "type": "Deepgram.Models.Listen.v2.WebSocket.ConfigureSuccessResponse",
+      "property": "RequestId",
+      "wireName": "request_id"
+    },
+    {
+      "type": "Deepgram.Models.Listen.v2.WebSocket.ConfigureSuccessResponse",
+      "property": "Keyterms",
+      "wireName": "keyterms"
+    },
+    {
+      "type": "Deepgram.Models.Listen.v2.WebSocket.ConfigureFailureResponse",
+      "property": "RequestId",
+      "wireName": "request_id"
+    },
+    {
+      "type": "Deepgram.Models.Listen.v2.WebSocket.ConfigureFailureResponse",
+      "property": "Code",
+      "wireName": "code"
+    },
+    {
+      "type": "Deepgram.Models.Listen.v2.WebSocket.ConfigureFailureResponse",
+      "property": "Description",
+      "wireName": "description"
     }
   ]
 }
