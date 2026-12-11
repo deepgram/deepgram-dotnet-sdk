@@ -231,6 +231,12 @@
       "property": "SpeakProviders",
       "wireName": "speak",
       "note": "The model serializes this as {\"speak\":[...]}, but the Settings frame hoists the array to agent.speak. This entry only guards the model attribute. AgentSettingsSpeakWireTests guards the frame."
+    },
+    {
+      "type": "Deepgram.Models.Agent.v2.WebSocket.Think",
+      "property": "ThinkProviders",
+      "wireName": "think",
+      "note": "The model serializes this as {\"think\":[...]}, but the Settings frame hoists the array to agent.think. This entry only guards the model attribute. AgentSettingsThinkWireTests guards the frame."
     }
   ]
 }
