@@ -159,6 +159,8 @@ public class Client : AbstractWebSocketClient, IAgentProtocolClient
         // Check agent exists
         if (root.TryGetPropertyValue("agent", out var agentNode) && agentNode is JsonObject agent)
         {
+            UnwrapProviderArray(agent, "speak");
+
             void DeleteProviderIfEmpty(JsonObject parent)
             {
                 if (parent.TryGetPropertyValue("provider", out var providerNode))
@@ -190,6 +192,24 @@ public class Client : AbstractWebSocketClient, IAgentProtocolClient
         // The Settings JSON can carry provider credentials and prompts: log its size only.
         Log.Debug("Connect", $"Settings payload: {cleanedJson.Length} chars");
         return Encoding.UTF8.GetBytes(cleanedJson);
+    }
+
+    /// <summary>
+    /// A section built from a provider list (<see cref="Speak.SpeakProviders"/>) serializes as
+    /// <c>{"speak":[...]}</c>, but the Settings message takes the array itself as the section value
+    /// (<c>agent.speak:[...]</c>), as the spec's single-or-array union says. The array takes
+    /// precedence over the single provider and endpoint, as documented on the model.
+    /// </summary>
+    private static void UnwrapProviderArray(JsonObject agent, string section)
+    {
+        if (agent.TryGetPropertyValue(section, out var sectionNode)
+            && sectionNode is JsonObject sectionObj
+            && sectionObj.TryGetPropertyValue(section, out var listNode)
+            && listNode is JsonArray list)
+        {
+            sectionObj.Remove(section);
+            agent[section] = list;
+        }
     }
 
     /// <summary>

@@ -65,8 +65,8 @@ public class AgentUpdateSpeakSchema
 
     public override string ToString()
     {
-        // The session Settings model nests multi-provider TTS under speak.speak. UpdateSpeak
-        // accepts that provider list directly as its speak payload.
+        // Speak.SpeakProviders serializes as {"speak":[...]}. UpdateSpeak takes the provider list
+        // directly as its speak payload, and so does the Settings message (see the Agent client).
         if (Speak is Speak { SpeakProviders: not null } speak)
         {
             return JsonSerializer.Serialize(new { type = Type, speak = speak.SpeakProviders }, JsonSerializeOptions.DefaultOptions);
