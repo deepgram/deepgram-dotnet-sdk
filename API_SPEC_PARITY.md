@@ -40,6 +40,7 @@ files.
 | Think Live function fillers | `Function` | Supported | All wire names serialize and the gated Think Live settings test covers server acceptance. |
 | Voice Agent `conversational_behavior` | `ConversationTextResponse` | Supported | Values dispatch typed and legacy/self-hosted payloads default to `default`. |
 | Voice Agent Deepgram Think provider options | `DeepgramThinkProvider` | Supported | Full provider serialization plus a gated SettingsApplied integration test. |
+| Voice Agent Settings `agent.speak`, one provider or an array | `Speak` (`Provider`, `Endpoint`, `SpeakProviders`) | Supported | Exact Settings frame from a loopback server for the array, single-provider and array-over-single cases, plus a gated SettingsApplied test with a two-provider array. |
 
 The expanded Flux TTS voice roster is not listed as a gap. The .NET SDK accepts
 model names as strings, so newly listed server models work without a generated

@@ -642,78 +642,50 @@ await agentClient.Subscribe(new EventHandler<AudioResponse>((sender, e) =>
 }));
 
 // Configure agent settings
-var settings = new SettingsSchema()
+var settings = new SettingsSchema();
+settings.Agent.Think = new Think
 {
-    Language = "en",
-    Agent = new AgentSchema()
-    {
-        Think = new ThinkSchema()
-        {
-            Provider = new ProviderSchema()
-            {
-                Type = "open_ai",
-                Model = "gpt-4o-mini",
-            },
-            Prompt = "You are a helpful AI assistant.",
-        },
-        Listen = new ListenSchema()
-        {
-            Provider = new ProviderSchema()
-            {
-                Type = "deepgram",
-                Model = "nova-3",
-            },
-        },
-        // Option 1: Single Provider (Backward Compatibility)
-        Speak = new SpeakSchema()
-        {
-            Provider = new ProviderSchema()
-            {
-                Type = "deepgram",
-                Model = "aura-2-thalia-en",
-            },
-        },
+    Provider = new OpenAiThinkProvider { Model = "gpt-4o-mini" },
+    Prompt = "You are a helpful AI assistant.",
+};
+settings.Agent.Listen = new Listen
+{
+    Provider = new DeepgramListenProviderV1 { Model = "nova-3" },
+};
+settings.Agent.Greeting = "Hello, I'm your AI assistant.";
 
-        // Option 2: Multiple Providers with Fallback Support
-        // Uncomment the section below and comment out the single provider above
-        // to use multiple TTS providers for enhanced reliability
-        /*
-        Speak = new SpeakSchema()
+// Option 1: a single speak provider
+settings.Agent.Speak = new Speak
+{
+    Provider = new DeepgramSpeakProvider { Model = "aura-2-thalia-en" },
+};
+
+// Option 2 (use instead of Option 1): several speak providers, tried in order (fallback
+// support). This is sent as
+// "agent": { "speak": [ ... ] }. When SpeakProviders is set it takes precedence over Provider.
+settings.Agent.Speak = new Speak
+{
+    SpeakProviders = new List<SpeakProviderConfig>
+    {
+        // Primary provider: Deepgram
+        new SpeakProviderConfig
         {
-            SpeakProviders = new List<SpeakProviderConfig>
-            {
-                // Primary provider: Deepgram
-                new SpeakProviderConfig
-                {
-                    Provider = new ProviderSchema()
-                    {
-                        Type = "deepgram",
-                        Model = "aura-2-zeus-en",
-                    }
-                },
-                // Fallback provider: OpenAI
-                new SpeakProviderConfig
-                {
-                    Provider = new ProviderSchema()
-                    {
-                        Type = "open_ai",
-                        Model = "tts-1",
-                        Voice = "shimmer",
-                    },
-                    Endpoint = new EndpointSchema()
-                    {
-                        URL = "https://api.openai.com/v1/audio/speech",
-                        Headers = new Dictionary<string, string>
-                        {
-                            { "authorization", "Bearer {{OPENAI_API_KEY}}" }
-                        }
-                    }
-                }
-            }
+            Provider = new DeepgramSpeakProvider { Model = "aura-2-zeus-en" },
         },
-        */
+        // Fallback provider: OpenAI
+        new SpeakProviderConfig
+        {
+            Provider = new OpenAiSpeakProvider { Model = "tts-1", Voice = "shimmer" },
+            Endpoint = new Endpoint
+            {
+                URL = "https://api.openai.com/v1/audio/speech",
+                Headers = new Dictionary<string, string>
+                {
+                    { "authorization", "Bearer {{OPENAI_API_KEY}}" },
+                },
+            },
+        },
     },
-    Greeting = "Hello, I'm your AI assistant.",
 };
 
 // Connect to Deepgram Voice Agent
