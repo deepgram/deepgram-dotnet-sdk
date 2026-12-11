@@ -225,6 +225,11 @@
       "type": "Deepgram.Models.Flux.WebSocket.WarningResponse",
       "property": "Description",
       "wireName": "description"
+    },
+    {
+      "type": "Deepgram.Models.Agent.v2.WebSocket.Speak",
+      "property": "SpeakProviders",
+      "wireName": "speak"
     }
   ]
 }
