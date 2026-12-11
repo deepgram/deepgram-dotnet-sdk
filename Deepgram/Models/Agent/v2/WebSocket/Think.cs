@@ -38,6 +38,17 @@ public record Think
     public object? ContextLength { get; set; }
 
     /// <summary>
+    /// Array of think configurations, for example an ordered list of LLMs. Each item has its own
+    /// provider, endpoint, prompt, functions and context length. When this property is set, it takes
+    /// precedence over this object's own Provider, Endpoint, Prompt, Functions and ContextLength, and
+    /// the Settings message carries it as <c>agent.think: [ ... ]</c> (the spec allows a single think
+    /// object or an array there).
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [JsonPropertyName("think")]
+    public List<Think>? ThinkProviders { get; set; }
+
+    /// <summary>
     /// Override ToString method to serialize the object
     /// </summary>
     public override string ToString()
