@@ -29,7 +29,7 @@ namespace Deepgram.Clients.Flux.WebSocket;
 /// subsequent messages (including EndOfTurn). Keep handlers fast and offload heavy work.
 /// <see href="https://developers.deepgram.com/docs/flux/quickstart"/>
 /// </summary>
-public class Client : AbstractWebSocketClient, IFluxWebSocketClient
+public class Client : AbstractWebSocketClient, IFluxWarningClient
 {
     /// <param name="apiKey">Required DeepgramApiKey</param>
     /// <param name="options"><see cref="IDeepgramClientOptions"/> for WebSocket Configuration</param>
@@ -53,6 +53,7 @@ public class Client : AbstractWebSocketClient, IFluxWebSocketClient
     private event EventHandler<TurnInfoResponse>? _turnInfoReceived;
     private event EventHandler<ConfigureSuccessResponse>? _configureSuccessReceived;
     private event EventHandler<ConfigureFailureResponse>? _configureFailureReceived;
+    private event EventHandler<WarningResponse>? _warningReceived;
     private event EventHandler<ErrorResponse>? _fluxErrorReceived;
     private event EventHandler<UnhandledResponse>? _fluxUnhandledReceived;
     #endregion
@@ -239,6 +240,28 @@ public class Client : AbstractWebSocketClient, IFluxWebSocketClient
     }
 
     /// <summary>
+    /// Subscribe to a Warning event from the Deepgram API. A warning means the server ignored
+    /// a request (for example FORCE_END_TURN_NO_ACTIVE_TURN) and kept the connection open.
+    /// Without a subscriber, warnings arrive as Unhandled. As with the other typed Flux events, a
+    /// frame that cannot be deserialized while a subscriber exists is logged and dropped.
+    /// </summary>
+    /// <param name="eventHandler"></param>
+    /// <returns>True if successful</returns>
+    public async Task<bool> Subscribe(EventHandler<WarningResponse> eventHandler)
+    {
+        await _mutexSubscribe.WaitAsync();
+        try
+        {
+            _warningReceived += (sender, e) => eventHandler(sender, e);
+        }
+        finally
+        {
+            _mutexSubscribe.Release();
+        }
+        return true;
+    }
+
+    /// <summary>
     /// Subscribe to an Error event from the Deepgram API. Flux fatal errors carry a
     /// sequence_id, code, and description; the connection closes after one is received.
     /// </summary>
@@ -344,7 +367,8 @@ public class Client : AbstractWebSocketClient, IFluxWebSocketClient
     /// transcribed so far and emits a standard EndOfTurn TurnInfo with
     /// <see cref="TurnInfoResponse.Trigger"/> set to "manual". When no turn is active, the
     /// server ignores the message and replies with a Warning (code
-    /// FORCE_END_TURN_NO_ACTIVE_TURN), which this SDK surfaces via the Unhandled event.
+    /// FORCE_END_TURN_NO_ACTIVE_TURN). Subscribe to <see cref="WarningResponse"/> to receive it;
+    /// without a subscriber it arrives via the Unhandled event.
     /// Set <see cref="FluxSchema.EotThreshold"/> to 1.0 to suppress Flux's native end-of-turn
     /// detection entirely and drive every turn ending yourself.
     /// Audio queued via <see cref="Send"/> before this call is flushed to the socket first, so
@@ -740,6 +764,30 @@ public class Client : AbstractWebSocketClient, IFluxWebSocketClient
                         Log.Debug("ProcessTextMessage", $"Invoking ConfigureFailureResponse. event: {configureFailureResponse}");
                     }
                     InvokeParallel(_configureFailureReceived, configureFailureResponse);
+                    break;
+                case FluxType.Warning:
+                    if (_warningReceived == null)
+                    {
+                        // Checked before deserializing, unlike the sibling cases: with no subscriber the
+                        // raw frame goes to Unhandled, which is what callers got before Warning was typed.
+                        // Keep the pre-existing behavior for callers that never subscribed.
+                        Log.Debug("ProcessTextMessage", "_warningReceived has no listeners. Invoking UnhandledResponse...");
+                        InvokeUnhandled(response);
+                        break;
+                    }
+                    var warningResponse = data.Deserialize<WarningResponse>();
+                    if (warningResponse == null)
+                    {
+                        Log.Warning("ProcessTextMessage", "WarningResponse is invalid");
+                        Log.Verbose("ProcessTextMessage", "LEAVE");
+                        return;
+                    }
+
+                    if (Log.IsEnabled(LogLevel.Debug))
+                    {
+                        Log.Debug("ProcessTextMessage", $"Invoking WarningResponse. event: {warningResponse}");
+                    }
+                    InvokeParallel(_warningReceived, warningResponse);
                     break;
                 case FluxType.Error:
                     // Flux fatal errors use the wire type "Error" but carry a different shape

@@ -757,6 +757,83 @@ public class FluxClientTests
     }
 
     [Test]
+    public void WarningResponse_Should_Deserialize_Spec_Shape()
+    {
+        var json = """{ "type": "Warning", "request_id": "req-1", "sequence_id": 7, "code": "FORCE_END_TURN_NO_ACTIVE_TURN", "description": "ignored" }""";
+
+        var warning = JsonSerializer.Deserialize<WarningResponse>(json)!;
+
+        warning.Type.Should().Be(FluxType.Warning);
+        warning.RequestId.Should().Be("req-1");
+        warning.SequenceId.Should().Be(7);
+        warning.Code.Should().Be(FluxWarningCodes.ForceEndTurnNoActiveTurn);
+        warning.Description.Should().Be("ignored");
+    }
+
+    [Test]
+    public async Task ProcessTextMessage_Should_Raise_Warning_Event()
+    {
+        var client = new FluxWebSocketClient(_apiKey, _options);
+        WarningResponse? received = null;
+        var unhandled = 0;
+        await client.Subscribe(new EventHandler<WarningResponse>((sender, e) => received = e));
+        await client.Subscribe(new EventHandler<UnhandledResponse>((sender, e) => unhandled++));
+
+        client.ProcessTextMessage(_webSocketReceiveResult, ToStream(
+            """{ "type": "Warning", "request_id": "req-1", "sequence_id": 7, "code": "FORCE_END_TURN_NO_ACTIVE_TURN", "description": "ignored" }"""));
+
+        received.Should().NotBeNull();
+        received!.Code.Should().Be("FORCE_END_TURN_NO_ACTIVE_TURN");
+        unhandled.Should().Be(0, "a subscribed Warning must not also be delivered as Unhandled");
+    }
+
+    [Test]
+    public async Task ProcessTextMessage_Should_Not_Throw_Or_Raise_For_A_Malformed_Warning()
+    {
+        var client = new FluxWebSocketClient(_apiKey, _options);
+        WarningResponse? received = null;
+        await client.Subscribe(new EventHandler<WarningResponse>((sender, e) => received = e));
+
+        var act = () => client.ProcessTextMessage(_webSocketReceiveResult, ToStream(
+            """{ "type": "Warning", "sequence_id": "not-a-number" }"""));
+
+        act.Should().NotThrow();
+        received.Should().BeNull();
+    }
+
+    [Test]
+    public async Task ProcessTextMessage_Should_Deliver_Warning_As_Unhandled_Without_Subscribers()
+    {
+        var client = new FluxWebSocketClient(_apiKey, _options);
+        UnhandledResponse? received = null;
+        await client.Subscribe(new EventHandler<UnhandledResponse>((sender, e) => received = e));
+
+        client.ProcessTextMessage(_webSocketReceiveResult, ToStream(
+            """{ "type": "Warning", "request_id": "req-1", "sequence_id": 7, "code": "X", "description": "y" }"""));
+
+        received.Should().NotBeNull("callers that never subscribed to Warning keep the old Unhandled behavior");
+        received!.Raw.Should().Contain("\"Warning\"");
+    }
+
+    [Test]
+    public async Task ClientFactory_Should_Create_A_Warning_Capable_Flux_Client()
+    {
+        Deepgram.Clients.Interfaces.v2.IFluxWarningClient client = ClientFactory.CreateFluxWarningClient(_apiKey, _options);
+        WarningResponse? received = null;
+        await client.Subscribe(new EventHandler<WarningResponse>((sender, e) => received = e));
+
+        client.Should().BeOfType<FluxWebSocketClient>();
+        // SendForceEndTurn is callable through the interface with no cast. Not connected, so it is a no-op.
+        var sendThroughInterface = () => client.SendForceEndTurn();
+        await sendThroughInterface.Should().NotThrowAsync();
+        ((Deepgram.Clients.Flux.WebSocket.Client)client).ProcessTextMessage(_webSocketReceiveResult, ToStream(
+            """{ "type": "Warning", "request_id": "req-1", "sequence_id": 7, "code": "FORCE_END_TURN_NO_ACTIVE_TURN", "description": "Received ForceEndTurn while no turn was active; the request was ignored." }"""));
+
+        received.Should().NotBeNull("a Warning must reach a subscriber registered through the IFluxWarningClient interface");
+        received!.Code.Should().Be(FluxWarningCodes.ForceEndTurnNoActiveTurn);
+    }
+
+    [Test]
     public async Task ProcessTextMessage_Should_Raise_Flux_Error_Event_For_Wire_Type_Error()
     {
         var client = new FluxWebSocketClient(_apiKey, _options);

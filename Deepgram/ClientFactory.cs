@@ -86,6 +86,18 @@ public static class ClientFactory
     }
 
     /// <summary>
+    /// (PREVIEW) Create a FluxWebSocketClient that also exposes typed Warning messages
+    /// (for example FORCE_END_TURN_NO_ACTIVE_TURN) through <see cref="V2.IFluxWarningClient"/>.
+    /// </summary>
+    /// <param name="apiKey">Required DeepgramApiKey</param>
+    /// <param name="options"><see cref="DeepgramWsClientOptions"/> for HttpClient Configuration</param>
+    /// <returns>A Flux client that can subscribe to Warning events</returns>
+    public static V2.IFluxWarningClient CreateFluxWarningClient(string apiKey = "", DeepgramWsClientOptions? options = null)
+    {
+        return new FluxWebSocketClient(apiKey, options);
+    }
+
+    /// <summary>
     /// Create a new FluxSpeakWebSocketClient for streaming, turn-based text-to-speech
     /// using the Flux (v2 speak) API
     /// </summary>

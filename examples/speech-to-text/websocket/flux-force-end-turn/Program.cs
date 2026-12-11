@@ -111,7 +111,13 @@ namespace SampleApp
                 }));
 
                 // A ForceEndTurn sent when no turn is active is ignored with a Warning message
-                // (code FORCE_END_TURN_NO_ACTIVE_TURN), which surfaces via the Unhandled event.
+                // (code FORCE_END_TURN_NO_ACTIVE_TURN). The connection stays open.
+                await fluxClient.Subscribe(new EventHandler<WarningResponse>((sender, e) =>
+                {
+                    Console.WriteLine($"Warning: {e.Code} - {e.Description}");
+                }));
+
+                // Any other message type the SDK does not model arrives as Unhandled.
                 await fluxClient.Subscribe(new EventHandler<UnhandledResponse>((sender, e) =>
                 {
                     Console.WriteLine($"Unhandled message: {e.Raw}");
