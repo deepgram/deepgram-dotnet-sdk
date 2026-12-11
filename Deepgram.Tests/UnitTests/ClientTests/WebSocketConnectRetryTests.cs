@@ -23,20 +23,22 @@ namespace Deepgram.Tests.UnitTests.ClientTests;
 [NonParallelizable]
 public class WebSocketConnectRetryTests
 {
-    /// <summary>Holds an OS-assigned port bound but not listening, so TCP connects are refused.</summary>
-    private sealed class RefusedEndpoint : IDisposable
+    /// <summary>
+    /// An OS-assigned loopback port with nothing bound to it, so TCP connects are refused at once.
+    /// A socket that is bound but not listening does not do this on every OS: Linux refuses it, but
+    /// macOS leaves the connect hanging until the client's 5 s connect timeout, which makes Connect()
+    /// return false instead of throwing. The port is reserved, released, and only then handed out.
+    /// </summary>
+    private sealed class RefusedEndpoint
     {
-        private readonly Socket _socket = new(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
-
         public RefusedEndpoint()
         {
-            _socket.Bind(new IPEndPoint(IPAddress.Loopback, 0));
-            Endpoint = $"ws://127.0.0.1:{((IPEndPoint)_socket.LocalEndPoint!).Port}";
+            using var reservation = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
+            reservation.Bind(new IPEndPoint(IPAddress.Loopback, 0));
+            Endpoint = $"ws://127.0.0.1:{((IPEndPoint)reservation.LocalEndPoint!).Port}";
         }
 
         public string Endpoint { get; }
-
-        public void Dispose() => _socket.Dispose();
     }
 
     private sealed class TestWebSocketClient : AbstractWebSocketClient
@@ -51,7 +53,7 @@ public class WebSocketConnectRetryTests
     [Test]
     public async Task AbstractClient_Connect_After_A_Refused_Connect_Should_Fail_Again()
     {
-        using var refusedEndpoint = new RefusedEndpoint();
+        var refusedEndpoint = new RefusedEndpoint();
         using var client = new TestWebSocketClient(new Faker().Random.Guid().ToString());
 
         Func<Task<bool>> connect = async () => await client.Connect(refusedEndpoint.Endpoint);
@@ -134,7 +136,7 @@ public class WebSocketConnectRetryTests
         Log.ResetAndConfigureForTests(LoggerFactory.Create(builder => builder.AddProvider(provider)));
         try
         {
-            using var refusedEndpoint = new RefusedEndpoint();
+            var refusedEndpoint = new RefusedEndpoint();
             using var client = new TestWebSocketClient(new Faker().Random.Guid().ToString());
 
             Func<Task<bool>> connect = async () => await client.Connect(refusedEndpoint.Endpoint);
@@ -152,7 +154,7 @@ public class WebSocketConnectRetryTests
     public async Task ListenClient_Connect_After_A_Refused_Connect_Should_Not_Report_Success()
     {
         var apiKey = new Faker().Random.Guid().ToString();
-        using var refusedEndpoint = new RefusedEndpoint();
+        var refusedEndpoint = new RefusedEndpoint();
         var options = new DeepgramWsClientOptions(apiKey, refusedEndpoint.Endpoint, keepAlive: false, onPrem: true);
         using var client = new ListenV2.Client(apiKey, options);
         var schema = new LiveSchema { Model = "nova-3" };
