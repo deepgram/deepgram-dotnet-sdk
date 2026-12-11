@@ -230,6 +230,11 @@
       "type": "Deepgram.Models.Agent.v2.WebSocket.Speak",
       "property": "SpeakProviders",
       "wireName": "speak"
+    },
+    {
+      "type": "Deepgram.Models.Agent.v2.WebSocket.Think",
+      "property": "ThinkProviders",
+      "wireName": "think"
     }
   ]
 }
