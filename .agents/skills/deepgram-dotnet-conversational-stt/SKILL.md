@@ -1,6 +1,6 @@
 ---
 name: deepgram-dotnet-conversational-stt
-description: "Use when writing or reviewing C# code in this repo that uses Flux STT, Deepgram's conversational speech-to-text with turn detection (`wss /v2/listen`). Covers `ClientFactory.CreateFluxWebSocketClient()`, `FluxSchema`, `TurnInfoResponse` turn events, `Configure` and `ForceEndTurn` controls, versioned model names, and `ConnectedResponse.ModelInfo`. Use `deepgram-dotnet-speech-to-text` for Nova prerecorded or live transcription without turn awareness, and `deepgram-dotnet-voice-agent` for full voice assistants."
+description: "Use when writing or reviewing C# code in this repo that uses Flux STT, Deepgram's conversational speech-to-text with turn detection (`wss /v2/listen`). Covers `ClientFactory.CreateFluxWebSocketClient()` and `CreateFluxWarningClient()`, `FluxSchema`, `TurnInfoResponse` turn events, `Configure` and `ForceEndTurn` controls, versioned model names, and `ConnectedResponse.ModelInfo`. Use `deepgram-dotnet-speech-to-text` for Nova prerecorded or live transcription without turn awareness, and `deepgram-dotnet-voice-agent` for full voice assistants."
 ---
 
 # Using Deepgram Flux STT (.NET SDK)
@@ -85,6 +85,7 @@ Library.Terminate();
   - `Numerals`, `Redact` (Flux STT supports `numbers` only), `RedactUsage`, `ProfanityFilter`, `MipOptOut`, and `Tag` are also available.
 - `ConfigureSchema`: send with `SendConfigure()` to change `Thresholds` (`ConfigureThresholds`), `Keyterms`, `LanguageHints`, `Numerals`, or `RedactUsage` mid-session. The server answers with `ConfigureSuccessResponse` (the active values) or `ConfigureFailureResponse`.
 - Events to subscribe to before `Connect`: `OpenResponse`, `ConnectedResponse`, `TurnInfoResponse`, `ConfigureSuccessResponse`, `ConfigureFailureResponse`, `ErrorResponse`, `CloseResponse`, `UnhandledResponse`.
+- `WarningResponse` (non-fatal; for example `FluxWarningCodes.ForceEndTurnNoActiveTurn`) can be subscribed on the concrete `FluxWebSocketClient` or on `IFluxWarningClient` from `ClientFactory.CreateFluxWarningClient()`. Without a subscriber, warnings arrive as `UnhandledResponse`.
 - `TurnInfoResponse`: `EventType` (`TurnEvent?`, parsed from the raw `Event` string), `TurnIndex`, `Transcript`, `Words`, `EndOfTurnConfidence`, `AudioWindowStart` and `AudioWindowEnd`, `Trigger` (why the turn ended), and, for the multilingual models, `Languages` and `LanguagesHinted`.
 
 ## API reference (layered)
@@ -93,6 +94,7 @@ Library.Terminate();
    - `docs/codedocs/flux-transcription.md`
    - `docs/codedocs/api-reference/flux-websocket-client.md`
    - `Deepgram/Clients/Interfaces/v2/IFluxWebSocketClient.cs`
+   - `Deepgram/Clients/Interfaces/v2/IFluxWarningClient.cs`
    - `Deepgram/Clients/Flux/WebSocket/Client.cs`
    - `Deepgram/Models/Flux/WebSocket/*.cs`
 2. AsyncAPI
@@ -104,7 +106,7 @@ Library.Terminate();
 
 1. **Flux STT is not the Nova live client.** Use `CreateFluxWebSocketClient()` and `Deepgram.Models.Flux.WebSocket`, not `CreateListenWebSocketClient()` and `LiveSchema`.
 2. **Don't send `SendKeepAlive()` or `SendFinalize()`.** Flux STT accepts only binary audio, `Configure`, `ForceEndTurn`, and `CloseStream`. End a session with `Stop()`, which sends `CloseStream` and lets the final turn events arrive.
-3. **`SendForceEndTurn()` is not on `IFluxWebSocketClient` in 7.x.** It lives on the concrete `FluxWebSocketClient`; create the client with `new FluxWebSocketClient(...)` or cast the factory result to call it. Combine it with `EotThreshold = 1.0` to end turns yourself.
+3. **`SendForceEndTurn()` is not on `IFluxWebSocketClient` in 7.x.** Use `ClientFactory.CreateFluxWarningClient()`, whose `IFluxWarningClient` carries it (and the `WarningResponse` subscription), or the concrete `FluxWebSocketClient`. Combine it with `EotThreshold = 1.0` to end turns yourself; forcing an end with no active turn yields a `FORCE_END_TURN_NO_ACTIVE_TURN` warning.
 4. **Handle `StartOfTurn` even when `Transcript` is empty, and treat `EndOfTurn` as the final transcript for the turn.** `EventType` is null for event names the SDK does not know; keep the raw `Event` value rather than failing.
 5. **Keep event handlers fast.** They run on the receive loop, so a slow handler delays the next message, including `EndOfTurn`.
 6. **Treat `FluxModelInfo.Name` as an opaque string.** Do not parse a version out of it, and expect `ModelInfo` to be null.
