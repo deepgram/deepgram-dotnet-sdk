@@ -160,6 +160,7 @@ public class Client : AbstractWebSocketClient, IAgentProtocolClient
         if (root.TryGetPropertyValue("agent", out var agentNode) && agentNode is JsonObject agent)
         {
             UnwrapProviderArray(agent, "speak");
+            UnwrapProviderArray(agent, "think");
 
             void DeleteProviderIfEmpty(JsonObject parent)
             {
@@ -195,8 +196,8 @@ public class Client : AbstractWebSocketClient, IAgentProtocolClient
     }
 
     /// <summary>
-    /// A section built from a provider list (<see cref="Speak.SpeakProviders"/>) serializes as
-    /// <c>{"speak":[...]}</c>, but the Settings message takes the array itself as the section value
+    /// A section built from a list (<see cref="Speak.SpeakProviders"/>, <see cref="Think.ThinkProviders"/>)
+    /// serializes as <c>{"speak":[...]}</c> or <c>{"think":[...]}</c>, but the Settings message takes the array itself as the section value
     /// (<c>agent.speak:[...]</c>), as the spec's single-or-array union says. The array takes
     /// precedence over the single provider and endpoint, as documented on the model.
     /// </summary>

@@ -32,7 +32,17 @@ public class AgentUpdateThinkSchema
     [JsonPropertyName("think")]
     public object? Think { get; set; }
 
-    public override string ToString() => JsonSerializer.Serialize(this, JsonSerializeOptions.DefaultOptions);
+    public override string ToString()
+    {
+        // Think.ThinkProviders serializes as {"think":[...]}. UpdateThink takes the list directly as
+        // its think payload, the same as UpdateSpeak and the Settings message.
+        if (Think is Think { ThinkProviders: not null } think)
+        {
+            return JsonSerializer.Serialize(new { type = Type, think = think.ThinkProviders }, JsonSerializeOptions.DefaultOptions);
+        }
+
+        return JsonSerializer.Serialize(this, JsonSerializeOptions.DefaultOptions);
+    }
 }
 
 /// <summary>
