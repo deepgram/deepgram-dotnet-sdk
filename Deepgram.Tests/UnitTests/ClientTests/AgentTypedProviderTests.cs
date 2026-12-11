@@ -267,6 +267,51 @@ public class AgentTypedProviderTests
     }
 
     [Test]
+    public void NvidiaThinkProvider_Should_Serialize()
+    {
+        var json = Serialize(new NvidiaThinkProvider
+        {
+            Version = "v1",
+            Model = "nvidia/nemotron-3.5-lightning-30b-a3b",
+            Temperature = 0.4,
+            ReasoningMode = "low",
+        });
+
+        using (new AssertionScope())
+        {
+            json.GetProperty("type").GetString().Should().Be("nvidia");
+            json.GetProperty("version").GetString().Should().Be("v1");
+            json.GetProperty("model").GetString().Should().Be("nvidia/nemotron-3.5-lightning-30b-a3b");
+            json.GetProperty("temperature").GetDouble().Should().Be(0.4);
+            json.GetProperty("reasoning_mode").GetString().Should().Be("low");
+        }
+    }
+
+    [Test]
+    public void NvidiaThinkProvider_Should_Send_Only_Type_And_Model_By_Default()
+    {
+        var json = Serialize(new NvidiaThinkProvider { Model = "nvidia/nemotron-3.5-lightning-30b-a3b" });
+
+        json.EnumerateObject().Select(property => property.Name).Should().Equal("type", "model");
+    }
+
+    [Test]
+    public void NvidiaThinkProvider_ToString_Should_Round_Trip_Through_Json()
+    {
+        var original = new NvidiaThinkProvider
+        {
+            Version = "v1",
+            Model = "nvidia/nemotron-3.5-lightning-30b-a3b",
+            Temperature = 0.4,
+            ReasoningMode = "low",
+        };
+
+        var restored = JsonSerializer.Deserialize<NvidiaThinkProvider>(original.ToString());
+
+        restored.Should().Be(original);
+    }
+
+    [Test]
     public void GoogleThinkProvider_Should_Serialize()
     {
         var json = Serialize(new GoogleThinkProvider { Version = "ai-studio-v1beta", Model = "gemini-2.5-flash" });
@@ -421,6 +466,7 @@ public class AgentTypedProviderTests
             new DeepgramThinkProvider(),
             new GoogleThinkProvider(),
             new GroqThinkProvider(),
+            new NvidiaThinkProvider(),
             new OpenAiThinkProvider(),
             new DeepgramSpeakProvider(),
             new CartesiaSpeakProvider(),

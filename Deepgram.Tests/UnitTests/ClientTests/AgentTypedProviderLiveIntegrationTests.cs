@@ -108,6 +108,38 @@ public class AgentTypedProviderLiveIntegrationTests
     }
 
     [Test]
+    public async Task Live_Agent_Should_Accept_Typed_Nvidia_Think_Provider_Options()
+    {
+        var apiKey = RequireApiKey("DEEPGRAM_API_KEY is not set. Skipping NVIDIA think provider integration test.");
+
+        var settings = BaseSettings();
+        settings.MipOptOut = true;
+        settings.Agent.Listen = new Listen
+        {
+            Provider = new DeepgramListenProviderV1 { Model = "nova-3" },
+        };
+        settings.Agent.Think = new Think
+        {
+            Provider = new NvidiaThinkProvider
+            {
+                Version = "v1",
+                Model = "nvidia/nemotron-3.5-lightning-30b-a3b",
+                Temperature = 0.4,
+                ReasoningMode = "low",
+            },
+        };
+        settings.Agent.Speak = new Speak { Provider = new DeepgramSpeakProvider { Model = "aura-2-thalia-en" } };
+
+        var (settingsApplied, errors) = await ConnectWith(apiKey, settings);
+
+        using (new AssertionScope())
+        {
+            settingsApplied.Should().BeTrue("the server must apply the typed NVIDIA provider options");
+            errors.Should().BeEmpty();
+        }
+    }
+
+    [Test]
     public async Task Live_Agent_Should_Accept_Typed_Phonellm_Think_Provider_Options()
     {
         var apiKey = RequireApiKey("DEEPGRAM_API_KEY is not set. Skipping Deepgram think provider integration test.");
