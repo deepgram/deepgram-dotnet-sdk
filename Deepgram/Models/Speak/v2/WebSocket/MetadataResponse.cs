@@ -22,6 +22,34 @@ public record MetadataResponse
     public SpeakType? Type { get; set; } = SpeakType.Metadata;
 
     /// <summary>
+    /// Name of the model being used.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [JsonPropertyName("model_name")]
+    public string? ModelName { get; set; }
+
+    /// <summary>
+    /// Version of the primary model being used.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [JsonPropertyName("model_version")]
+    public string? ModelVersion { get; set; }
+
+    /// <summary>
+    /// Unique identifier for the primary model used.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [JsonPropertyName("model_uuid")]
+    public string? ModelUUID { get; set; }
+
+    /// <summary>
+    /// Unique identifiers for any additional models used to serve the request.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [JsonPropertyName("additional_model_uuids")]
+    public List<string>? AdditionalModelUuids { get; set; }
+
+    /// <summary>
     /// Override ToString method to serialize the object
     /// </summary>
     public override string ToString()
