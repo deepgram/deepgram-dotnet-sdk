@@ -1,94 +1,118 @@
 ---
 name: deepgram-dotnet-conversational-stt
-description: "Use when evaluating, extending, or writing C# code for conversational speech-to-text, Flux-style real-time transcription, or turn-taking streaming in the Deepgram .NET SDK. Identifies missing Flux request parameters (language_hint, eot_threshold), maps existing WebSocket response types, provides the closest supported LiveSchema code path, and guides adding TurnInfo models and Flux examples. Use `deepgram-dotnet-speech-to-text` for standard streaming transcription without turn awareness."
+description: "Use when writing or reviewing C# code in this repo that uses Flux STT, Deepgram's conversational speech-to-text with turn detection (`wss /v2/listen`). Covers `ClientFactory.CreateFluxWebSocketClient()` and `CreateFluxWarningClient()`, `FluxSchema`, `TurnInfoResponse` turn events, `Configure` and `ForceEndTurn` controls, versioned model names, and `ConnectedResponse.ModelInfo`. Use `deepgram-dotnet-speech-to-text` for Nova prerecorded or live transcription without turn awareness, and `deepgram-dotnet-voice-agent` for full voice assistants."
 ---
 
-# Using Deepgram Conversational STT / Flux (.NET SDK)
+# Using Deepgram Flux STT (.NET SDK)
 
-This repo does **not** currently expose a dedicated Flux / conversational STT API surface comparable to the Python SDK's `listen.v2.connect(...)` + `TurnInfo` flow.
+Flux STT is conversational speech-to-text over `wss://api.deepgram.com/v2/listen`. Instead of Nova's interim and final `Results`, the server sends `TurnInfo` messages that track each speaker turn from start to end.
 
 **Use a different skill when:**
-- You only need standard streaming transcription without turn awareness → `deepgram-dotnet-speech-to-text`.
+- You need standard prerecorded or live transcription without turn awareness → `deepgram-dotnet-speech-to-text`.
 - You need a full voice assistant (STT + LLM + TTS) → `deepgram-dotnet-voice-agent`.
 
-## Current repo status
+## Authentication
 
-What exists:
-- `ClientFactory.CreateListenWebSocketClient()` returns the latest WebSocket listen client.
-- Request model: `Deepgram.Models.Listen.v2.WebSocket.LiveSchema`.
-- Event models: `OpenResponse`, `MetadataResponse`, `ResultResponse`, `SpeechStartedResponse`, `UtteranceEndResponse`, `CloseResponse`, `ErrorResponse`, `UnhandledResponse`.
-- Control helpers: `SendKeepAlive()`, `SendFinalize()`, `SendClose()`, `Send(...)`.
+`Library.Initialize()` plus `ClientFactory.CreateFluxWebSocketClient()` reads `DEEPGRAM_API_KEY` from the environment. Pass an API key, or `DeepgramWsClientOptions`, to the factory to set credentials or a self-hosted base address explicitly.
 
-What is **not** present in the current repo search:
-- No `flux` model constants or examples.
-- No `TurnInfo` / turn-aware event models.
-- No `language_hint`, `eager_eot_threshold`, `eot_threshold`, or similar Flux request properties.
-- No README/examples that mention conversational STT explicitly.
-
-## Closest supported code path today
+## Quick start
 
 ```csharp
 using Deepgram;
-using Deepgram.Models.Listen.v2.WebSocket;
+using Deepgram.Models.Flux.WebSocket;
 
 Library.Initialize(); // reads DEEPGRAM_API_KEY env var
-var liveClient = ClientFactory.CreateListenWebSocketClient();
+var fluxClient = ClientFactory.CreateFluxWebSocketClient();
 
-await liveClient.Subscribe(new EventHandler<ResultResponse>((sender, e) =>
+await fluxClient.Subscribe(new EventHandler<ConnectedResponse>((_, e) =>
 {
-    var transcript = e.Channel.Alternatives[0].Transcript;
-    if (!string.IsNullOrWhiteSpace(transcript))
+    Console.WriteLine($"Connected. Request ID: {e.RequestId}");
+    // ModelInfo lists the models serving this request; it is null when the
+    // server sends no model information.
+    foreach (var model in e.ModelInfo ?? new List<FluxModelInfo>())
     {
-        Console.WriteLine(transcript);
+        Console.WriteLine($"Serving model: {model.Name} ({model.Uuid})");
     }
 }));
 
-await liveClient.Subscribe(new EventHandler<UtteranceEndResponse>((sender, e) =>
+await fluxClient.Subscribe(new EventHandler<TurnInfoResponse>((_, e) =>
 {
-    Console.WriteLine(e.Type);
+    switch (e.EventType)
+    {
+        case TurnEvent.StartOfTurn:
+            Console.WriteLine($"[Turn {e.TurnIndex}] started");
+            break;
+        case TurnEvent.Update:
+            Console.WriteLine($"[Turn {e.TurnIndex}] ... {e.Transcript}");
+            break;
+        case TurnEvent.EndOfTurn:
+            Console.WriteLine($"[Turn {e.TurnIndex}] FINAL: {e.Transcript}");
+            break;
+    }
 }));
 
-await liveClient.Connect(new LiveSchema()
+await fluxClient.Subscribe(new EventHandler<ErrorResponse>((_, e) =>
 {
-    Model = "nova-3",
+    Console.WriteLine($"Error: {e.Code} - {e.Description}");
+}));
+
+bool connected = await fluxClient.Connect(new FluxSchema
+{
+    Model = "flux-general-en",
     Encoding = "linear16",
     SampleRate = 16000,
-    InterimResults = true,
-    UtteranceEnd = "1000",
-    VadEvents = true,
+    EotThreshold = 0.7,
 });
+if (!connected)
+{
+    throw new InvalidOperationException("Could not connect to Flux STT.");
+}
+
+// Send raw audio in ~80 ms chunks (2560 bytes of 16 kHz linear16), then:
+// fluxClient.Send(chunk);
+
+await fluxClient.Stop(); // sends CloseStream and waits briefly for final turn events
+Library.Terminate();
 ```
 
-Treat this as **standard live STT**, not true Flux parity.
+## Key parameters
 
-## Key params currently available
+- `FluxSchema` (connection query parameters)
+  - `Model` is required and sent unchanged. A bare name (`flux-general-en`, `flux-general-multi`) uses the current default version; a versioned name such as `flux-general-en-v1.5` or `flux-general-multi-v1.5` pins an exact model. `Connect` throws a `DeepgramException` when it is not set.
+  - `Encoding` and `SampleRate` are needed for raw audio; omit them for containerized audio.
+  - `EotThreshold`, `EagerEotThreshold`, and `EotTimeoutMs` tune turn detection. Setting `EagerEotThreshold` enables `EagerEndOfTurn` and `TurnResumed` events.
+  - `Keyterm` boosts terms. `LanguageHint` takes BCP-47 codes and applies to `flux-general-multi` and its versioned names.
+  - `Numerals`, `Redact` (Flux STT supports `numbers` only), `RedactUsage`, `ProfanityFilter`, `MipOptOut`, and `Tag` are also available.
+- `ConfigureSchema`: send with `SendConfigure()` to change `Thresholds` (`ConfigureThresholds`), `Keyterms`, `LanguageHints`, `Numerals`, or `RedactUsage` mid-session. The server answers with `ConfigureSuccessResponse` (the active values) or `ConfigureFailureResponse`.
+- Events to subscribe to before `Connect`: `OpenResponse`, `ConnectedResponse`, `TurnInfoResponse`, `ConfigureSuccessResponse`, `ConfigureFailureResponse`, `ErrorResponse`, `CloseResponse`, `UnhandledResponse`.
+- `WarningResponse` (non-fatal; for example `FluxWarningCodes.ForceEndTurnNoActiveTurn`) can be subscribed on the concrete `FluxWebSocketClient` or on `IFluxWarningClient` from `ClientFactory.CreateFluxWarningClient()`. Without a subscriber, warnings arrive as `UnhandledResponse`.
+- `TurnInfoResponse`: `EventType` (`TurnEvent?`, parsed from the raw `Event` string), `TurnIndex`, `Transcript`, `Words`, `EndOfTurnConfidence`, `AudioWindowStart` and `AudioWindowEnd`, `Trigger` (why the turn ended), and, for the multilingual models, `Languages` and `LanguagesHinted`.
 
-On `LiveSchema`: `Model`, `Encoding`, `SampleRate`, `InterimResults`, `UtteranceEnd`, `VadEvents`, `Endpointing`, `NoDelay`, `Punctuate`, `SmartFormat`, `Keywords`, `Keyterm`, `Diarize`, `Redact`.
+## API reference (layered)
 
-## Workflow: adding Flux support to the SDK
-
-If the task requires real Flux parity, follow these steps in order:
-
-1. **Add request params** — extend `Deepgram/Models/Listen/v2/WebSocket/LiveSchema.cs` with `LanguageHint`, `EagerEotThreshold`, `EotThreshold`, and other Flux-specific fields. Validate against the AsyncAPI spec.
-2. **Add response models** — create `TurnInfo` and any turn-aware event types under `Deepgram/Models/Listen/v2/WebSocket/`. Verify field names match the AsyncAPI spec.
-3. **Wire events in the client** — update `Deepgram/Clients/Listen/v2/WebSocket/Client.cs` to deserialize and dispatch new event types.
-4. **Write tests** — add unit tests covering serialization of new request params and deserialization of new response types.
-5. **Add an example** — create `examples/speech-to-text/websocket/flux/Program.cs` demonstrating a Flux session with turn-taking.
+1. In-repo reference
+   - `docs/codedocs/flux-transcription.md`
+   - `docs/codedocs/api-reference/flux-websocket-client.md`
+   - `Deepgram/Clients/Interfaces/v2/IFluxWebSocketClient.cs`
+   - `Deepgram/Clients/Interfaces/v2/IFluxWarningClient.cs`
+   - `Deepgram/Clients/Flux/WebSocket/Client.cs`
+   - `Deepgram/Models/Flux/WebSocket/*.cs`
+2. AsyncAPI
+   - `https://developers.deepgram.com/asyncapi.yaml`
+3. Product docs
+   - `https://developers.deepgram.com/reference/speech-to-text/listen-flux`
 
 ## Gotchas
 
-1. **Flux is not first-class here yet.** Do not invent `TurnInfo`-style .NET models or `ConnectFluxAsync(...)` helpers that are not backed by real implementation.
-2. **`Listen.v2.WebSocket` naming is misleading for Python-parity expectations.** It is the newest streaming client, but not a full conversational surface.
-3. **`DeepgramWsClientOptions` defaults `APIVersion` to `v1`.** Inspect connection URIs before assuming `/v2/listen` behavior.
+1. **Flux STT is not the Nova live client.** Use `CreateFluxWebSocketClient()` and `Deepgram.Models.Flux.WebSocket`, not `CreateListenWebSocketClient()` and `LiveSchema`.
+2. **Don't send `SendKeepAlive()` or `SendFinalize()`.** Flux STT accepts only binary audio, `Configure`, `ForceEndTurn`, and `CloseStream`. End a session with `Stop()`, which sends `CloseStream` and lets the final turn events arrive.
+3. **`SendForceEndTurn()` is not on `IFluxWebSocketClient` in 7.x.** Use `ClientFactory.CreateFluxWarningClient()`, whose `IFluxWarningClient` carries it (and the `WarningResponse` subscription), or the concrete `FluxWebSocketClient`. Combine it with `EotThreshold = 1.0` to end turns yourself; forcing an end with no active turn yields a `FORCE_END_TURN_NO_ACTIVE_TURN` warning.
+4. **Handle `StartOfTurn` even when `Transcript` is empty, and treat `EndOfTurn` as the final transcript for the turn.** `EventType` is null for event names the SDK does not know; keep the raw `Event` value rather than failing.
+5. **Keep event handlers fast.** They run on the receive loop, so a slow handler delays the next message, including `EndOfTurn`.
+6. **Treat `FluxModelInfo.Name` as an opaque string.** Do not parse a version out of it, and expect `ModelInfo` to be null.
 
 ## Example files in this repo
 
-- `examples/speech-to-text/websocket/file/Program.cs`
-- `examples/speech-to-text/websocket/http/Program.cs`
-- `examples/speech-to-text/websocket/microphone/Program.cs`
-
-## References
-
-- In-repo: `Deepgram/Clients/Listen/v2/WebSocket/Client.cs`, `Deepgram/Models/Listen/v2/WebSocket/*.cs`
-- AsyncAPI (target spec): https://developers.deepgram.com/asyncapi.yaml
-- Product docs: https://developers.deepgram.com/reference/speech-to-text/listen-flux
+- `examples/speech-to-text/websocket/flux/Program.cs`: file streaming, turn events, eager end of turn, `Configure`, and `ModelInfo`.
+- `examples/speech-to-text/websocket/flux-force-end-turn/Program.cs`: manual turn control with `SendForceEndTurn()`.
+- `examples/speech-to-text/websocket/flux-raw/Program.cs`: the same protocol over a raw `ClientWebSocket`, without the SDK.

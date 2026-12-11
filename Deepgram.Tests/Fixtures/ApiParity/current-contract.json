@@ -1,5 +1,6 @@
 {
-  "specSnapshot": "229defd4c32f220af07902c24efca5e94b4c47a4",
+  "specSnapshot": "5281babfe307b4f0ed655f8460a5a46f1e3ed26b",
+  "specSnapshotNote": "pre-merge, PR #1415; re-pin after merge",
   "contracts": [
     {
       "type": "Deepgram.Models.Listen.v1.REST.PreRecordedSchema",
@@ -225,6 +226,56 @@
       "type": "Deepgram.Models.Flux.WebSocket.WarningResponse",
       "property": "Description",
       "wireName": "description"
+    },
+    {
+      "type": "Deepgram.Models.Flux.WebSocket.FluxSchema",
+      "property": "Model",
+      "wireName": "model"
+    },
+    {
+      "type": "Deepgram.Models.Flux.WebSocket.FluxSchema",
+      "property": "Keyterm",
+      "wireName": "keyterm"
+    },
+    {
+      "type": "Deepgram.Models.Flux.WebSocket.FluxSchema",
+      "property": "LanguageHint",
+      "wireName": "language_hint"
+    },
+    {
+      "type": "Deepgram.Models.Flux.WebSocket.ConfigureSchema",
+      "property": "Keyterms",
+      "wireName": "keyterms"
+    },
+    {
+      "type": "Deepgram.Models.Flux.WebSocket.ConfigureSchema",
+      "property": "LanguageHints",
+      "wireName": "language_hints"
+    },
+    {
+      "type": "Deepgram.Models.Flux.WebSocket.ConfigureSuccessResponse",
+      "property": "LanguageHints",
+      "wireName": "language_hints"
+    },
+    {
+      "type": "Deepgram.Models.Flux.WebSocket.TurnInfoResponse",
+      "property": "LanguagesHinted",
+      "wireName": "languages_hinted"
+    },
+    {
+      "type": "Deepgram.Models.Flux.WebSocket.ConnectedResponse",
+      "property": "ModelInfo",
+      "wireName": "model_info"
+    },
+    {
+      "type": "Deepgram.Models.Flux.WebSocket.FluxModelInfo",
+      "property": "Uuid",
+      "wireName": "uuid"
+    },
+    {
+      "type": "Deepgram.Models.Flux.WebSocket.FluxModelInfo",
+      "property": "Name",
+      "wireName": "name"
     }
   ]
 }

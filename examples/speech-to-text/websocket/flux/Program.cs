@@ -27,6 +27,12 @@ namespace SampleApp
                 await fluxClient.Subscribe(new EventHandler<ConnectedResponse>((sender, e) =>
                 {
                     Console.WriteLine($"Connected. Request ID: {e.RequestId}");
+                    // model_info lists the models serving this request. ModelInfo is null
+                    // when the server sends no model information.
+                    foreach (var model in e.ModelInfo ?? new List<FluxModelInfo>())
+                    {
+                        Console.WriteLine($"Serving model: {model.Name} ({model.Uuid})");
+                    }
                 }));
 
                 // Subscribe to TurnInfo events. The turn lifecycle is carried in e.Event/e.EventType.
@@ -77,6 +83,8 @@ namespace SampleApp
                 // by setting EagerEotThreshold.
                 var fluxSchema = new FluxSchema()
                 {
+                    // A bare name uses the current default version. Pass a versioned name such as
+                    // "flux-general-en-v1.5" to pin an exact model.
                     Model = "flux-general-en",
                     Encoding = "linear16",
                     SampleRate = 16000,
