@@ -171,6 +171,39 @@ public class AgentTypedProviderLiveIntegrationTests
     }
 
     [Test]
+    public async Task Live_Agent_Should_Accept_A_Speak_Provider_Array()
+    {
+        var apiKey = RequireApiKey("DEEPGRAM_API_KEY is not set. Skipping Deepgram speak provider array integration test.");
+
+        var settings = BaseSettings();
+        settings.MipOptOut = true;
+        settings.Agent.Listen = new Listen
+        {
+            Provider = new DeepgramListenProviderV1 { Model = "nova-3" },
+        };
+        settings.Agent.Think = new Think
+        {
+            Provider = new DeepgramThinkProvider { Model = "phonellm-mini-alpha-2-fp8" },
+        };
+        settings.Agent.Speak = new Speak
+        {
+            SpeakProviders = new List<SpeakProviderConfig>
+            {
+                new() { Provider = new DeepgramSpeakProvider { Model = "aura-2-thalia-en" } },
+                new() { Provider = new DeepgramSpeakProvider { Model = "aura-2-zeus-en" } },
+            },
+        };
+
+        var (settingsApplied, errors) = await ConnectWith(apiKey, settings);
+
+        using (new AssertionScope())
+        {
+            settingsApplied.Should().BeTrue("the server must apply agent.speak sent as an array");
+            errors.Should().BeEmpty();
+        }
+    }
+
+    [Test]
     public async Task Live_Agent_Should_Accept_Typed_ThinkFast_VoicePromptOptOut()
     {
         var apiKey = RequireApiKey("DEEPGRAM_API_KEY is not set. Skipping Think-Fast voice prompt integration test.");
