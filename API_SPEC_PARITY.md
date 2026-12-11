@@ -10,8 +10,10 @@ SDK changes do not automatically reach C#. Use this document to keep the public
 - **Reviewed spec snapshot:** `ecef023aaf811e314e52e3f8cb9c3fc4de4064c8`
   (`2026-12-08`, the latest commit touching `api/specs` on `deepgram-docs` `origin/main` as of 2026-12-09)
 - **Previous snapshot:** `229defd4c32f220af07902c24efca5e94b4c47a4`
-  (`2026-11-10`). The 14 rows below were implemented against it, and the
-  snapshot-to-snapshot diff is recorded under "Spec changes since 229defd".
+  (`2026-11-10`). 14 of the 18 rows below were implemented against it. The other
+  4 were added at `ecef023aa` (the NVIDIA Think provider, dynamic agent message
+  injection, the `/v1/listen` Configure responses and the Flux STT `Warning`).
+  The snapshot-to-snapshot diff is recorded under "Spec changes since 229defd".
 - **.NET SDK baseline:** `7.7.0` (tag `4c98eb9`) plus unreleased `main`, verified on 2026-12-09
 - **Contract fixture:** `Deepgram.Tests/Fixtures/ApiParity/current-contract.json` keeps its own
   `specSnapshot` (`229defd`), which no test compares with the snapshot above. It
@@ -52,27 +54,12 @@ changed.
 
 | API surface | SDK model or client | Status | Required regression coverage |
 | --- | --- | --- | --- |
-| Voice Agent NVIDIA Think provider (`type: nvidia`, #1308) | No typed model: there is no `NvidiaThinkProvider` in `Models/Agent/v2/WebSocket/Providers/`. `Think.Provider` is `dynamic`, so an ad hoc object with `type: nvidia` can be sent today. | **Pending** | New record with `type`, `version`, `model`, `temperature`, `reasoning_mode`, a `GroqThinkProvider`-style omit-when-null serialization test, and a gated SettingsApplied test. |
 | Think models catalog `nvidia` and `deepgram` variants, discriminated on `provider` (#1427, #1435) | `AgentThinkModelsResponse`, `AgentThinkModel` (`id`, `name`, `provider` as strings) | Supported (untested) | Every variant has the same three fields, so the flat model reads them. Add a fixture case in `AgentCatalogClientTests` with `nvidia` and `deepgram` entries. |
 | Voice Agent Deepgram speak provider, more `flux-*` voices (#1414; `version: v2` and `flux-*` voices already existed at `229defd`) | `DeepgramSpeakProvider` (`Version`, `Model` as strings) | Supported (untested) | Model names are strings, so new voices need no change. Add one serialization case for `version: v2` with a `flux-*` model. |
 | `think.endpoint` rules (#1308) | `Endpoint` (`URL`, `Headers` nullable) | Supported | Wire shape unchanged. The server now rejects a `deepgram` provider that has an endpoint (`INVALID_SETTINGS`), and `headers` is optional. Document this in the examples, no model change. |
 | `UpdatePrompt` appends to the current system prompt (#1308) | `AgentUpdatePromptSchema` | Supported | Wire shape unchanged. Description-only change. Check README and `docs/codedocs` wording before claiming it replaces the prompt. |
 
-### Open gaps from the full spec audit (2026-12-08)
-
-Found by comparing every `deepgram-docs` route, query parameter and message
-type at `ecef023aa` with the SDK source. Response-body fields, enum values and
-nested response types were not audited. Rows stay **Pending** until a PR adds
-the model plus an exact wire regression test and moves the row up to the
-matrix above.
-
-| API surface | SDK model or client | Status | Required regression coverage |
-| --- | --- | --- | --- |
-| Voice Agent dynamic filler (`InjectAgentMessage` with `is_dynamic: true`, `behavior`) and the `DYNAMIC_FILLER_UNAVAILABLE` warning | None. `SendInjectAgentMessage` throws `ArgumentException` when `Message` is blank, so a dynamic frame (no `message`) cannot be sent today. | **Pending** | New schema with `is_dynamic` and `behavior`, a separate send path that skips the `Message` check, an exact-frame test, a check that the existing `AgentWarningResponse` surfaces `DYNAMIC_FILLER_UNAVAILABLE`, and a gated test that needs `agent.think_live`. |
-| `/v1/listen` WebSocket `ConfigureSuccess` and `ConfigureFailure` | `Models/Listen/v2/WebSocket` has `ConfigureSchema` only | **Pending** | Response models, dispatch through the typed events, and a gated live Configure round trip. |
-| Flux STT (`/v2/listen`) `Warning` message | None. `ErrorResponse` covers `FatalError` only. | **Pending** | Response model with `code`, `description`, `request_id` and `sequence_id`, typed dispatch, and a forward-compat test with no subscriber. |
-
-Checked and not gaps: `AgentInjectAgentMessageSchema` (the type
+The 2026-12-08 full spec audit also checked: `AgentInjectAgentMessageSchema` (the type
 `SendInjectAgentMessage` accepts) already sends `message` and `behavior`; the
 older `InjectAgentMessageSchema` that sends `content` is not referenced by any
 client. `ClientFactory.CreateSelfHostedClient` is already `[Obsolete]` and
@@ -99,10 +86,8 @@ the ordinary test job and fails when a recorded field or its wire name disappear
    streaming schemas.
 3. **Voice Agent Think Live:** add settings, control and event types, function
    filler options, and conversational behavior.
-4. **NVIDIA Think provider:** add `NvidiaThinkProvider`, then the catalog and
-   Flux speak fixture cases from "Spec changes since 229defd".
-5. **Open gaps from the full audit:** work through the Pending rows in "Open
-   gaps from the full spec audit", one focused PR per row.
+4. **Spec-change fixtures:** add the catalog and Flux-speak fixture cases
+   from "Spec changes since 229defd".
 
 Each implementation PR must update this matrix from `Pending` to `Supported`
 and link its focused unit tests. Use additive public models and omit unset
