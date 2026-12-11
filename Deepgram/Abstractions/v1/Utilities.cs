@@ -38,7 +38,10 @@ internal static class HttpRequestUtil
     /// <returns>HttpContent</returns>
     internal static HttpContent CreateStreamPayload(Stream body)
     {
-        body.Seek(0, SeekOrigin.Begin);
+        if (body.CanSeek)
+        {
+            body.Seek(0, SeekOrigin.Begin);
+        }
         HttpContent httpContent = new StreamContent(body);
         return httpContent;
     }
