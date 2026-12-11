@@ -31,7 +31,7 @@ The version-specific overloads in `ClientFactory.cs` exist mainly for compatibil
 3. `DEEPGRAM_ACCESS_TOKEN`
 4. `DEEPGRAM_API_KEY`
 
-If neither credential exists and `OnPrem` is `false`, both option constructors throw `ArgumentException`. After credentials are resolved, the constructors normalize the base address. HTTP options append `/v1` when no API version is present and add `https://` when no protocol is present. WebSocket options append `/v1`, strip `http` or `https` if needed, and then ensure a `wss://` prefix.
+If neither credential exists and `OnPrem` is `false`, both option constructors throw `ArgumentException`. After credentials are resolved, the constructors normalize the base address. HTTP options append `/v1` when no API version is present and add `https://` when no protocol is present. WebSocket options append `/v1`, strip `http` or `https` if needed, and then ensure a `wss://` prefix. A plain `ws://` address is kept as written, so use it for a server without TLS. See the README section "Local and on-device servers" for running against a loopback server with `OnPrem` and no credentials.
 
 ## Basic usage
 
