@@ -136,7 +136,10 @@ public class Client(string? apiKey = null, IDeepgramClientOptions? deepgramClien
 
         VerifyOneCallBackSet(nameof(StreamCallBack), callBack, speakSchema);
         if (callBack != null)
+        {
+            speakSchema ??= new SpeakSchema();
             speakSchema.CallBack = callBack;
+        }
 
         var uri = GetUri(_options, $"{UriSegments.SPEAK}");
         var result = await PostAsync<TextSource, SpeakSchema, AsyncResponse>(uri, speakSchema, source, cancellationToken, addons, headers);
@@ -166,14 +169,14 @@ public class Client(string? apiKey = null, IDeepgramClientOptions? deepgramClien
     {
         Log.Debug("VerifyOneCallBackSet", $"method: {method}");
 
-        if (speakSchema.CallBack == null && callBack == null)
+        if (speakSchema?.CallBack == null && callBack == null)
         {
             //check if no CallBack set in either callBack parameter or AnalyzeSchema
             var exStr = $"Either provide a CallBack url or set SpeakSchema.CallBack. Use {nameof(ToStream)}";
             Log.Error("VerifyNoCallBack", $"Exception: {exStr}");
             throw new ArgumentException(exStr);
         }
-        else if (!string.IsNullOrEmpty(speakSchema.CallBack) && !string.IsNullOrEmpty(callBack))
+        else if (!string.IsNullOrEmpty(speakSchema?.CallBack) && !string.IsNullOrEmpty(callBack))
         {
             //check that only one CallBack is set in either callBack parameter or AnalyzeSchema
             var exStr = "CallBack should be set in either the CallBack parameter or SpeakSchema.CallBack not in both.";
