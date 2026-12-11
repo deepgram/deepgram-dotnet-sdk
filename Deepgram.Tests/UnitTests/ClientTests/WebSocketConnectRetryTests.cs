@@ -29,7 +29,7 @@ public class WebSocketConnectRetryTests
     /// macOS leaves the connect hanging until the client's 5 s connect timeout, which makes Connect()
     /// return false instead of throwing. The port is reserved, released, and only then handed out.
     /// </summary>
-    private sealed class RefusedEndpoint : IDisposable
+    private sealed class RefusedEndpoint
     {
         public RefusedEndpoint()
         {
@@ -39,10 +39,6 @@ public class WebSocketConnectRetryTests
         }
 
         public string Endpoint { get; }
-
-        public void Dispose()
-        {
-        }
     }
 
     private sealed class TestWebSocketClient : AbstractWebSocketClient
@@ -57,7 +53,7 @@ public class WebSocketConnectRetryTests
     [Test]
     public async Task AbstractClient_Connect_After_A_Refused_Connect_Should_Fail_Again()
     {
-        using var refusedEndpoint = new RefusedEndpoint();
+        var refusedEndpoint = new RefusedEndpoint();
         using var client = new TestWebSocketClient(new Faker().Random.Guid().ToString());
 
         Func<Task<bool>> connect = async () => await client.Connect(refusedEndpoint.Endpoint);
@@ -140,7 +136,7 @@ public class WebSocketConnectRetryTests
         Log.ResetAndConfigureForTests(LoggerFactory.Create(builder => builder.AddProvider(provider)));
         try
         {
-            using var refusedEndpoint = new RefusedEndpoint();
+            var refusedEndpoint = new RefusedEndpoint();
             using var client = new TestWebSocketClient(new Faker().Random.Guid().ToString());
 
             Func<Task<bool>> connect = async () => await client.Connect(refusedEndpoint.Endpoint);
@@ -158,7 +154,7 @@ public class WebSocketConnectRetryTests
     public async Task ListenClient_Connect_After_A_Refused_Connect_Should_Not_Report_Success()
     {
         var apiKey = new Faker().Random.Guid().ToString();
-        using var refusedEndpoint = new RefusedEndpoint();
+        var refusedEndpoint = new RefusedEndpoint();
         var options = new DeepgramWsClientOptions(apiKey, refusedEndpoint.Endpoint, keepAlive: false, onPrem: true);
         using var client = new ListenV2.Client(apiKey, options);
         var schema = new LiveSchema { Model = "nova-3" };
