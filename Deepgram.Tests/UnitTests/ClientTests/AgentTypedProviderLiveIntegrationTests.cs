@@ -296,4 +296,59 @@ public class AgentTypedProviderLiveIntegrationTests
             await client.Stop();
         }
     }
+
+    [Test]
+    public async Task Live_Agent_Should_Accept_Dynamic_Inject_And_Answer_With_A_Warning_Or_A_Line()
+    {
+        var apiKey = RequireApiKey("DEEPGRAM_API_KEY is not set. Skipping dynamic agent message integration test.");
+        var client = ClientFactory.CreateAgentProtocolClient(apiKey);
+        var settingsApplied = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var outcome = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var errors = new List<ErrorResponse>();
+
+        await client.Subscribe(new EventHandler<SettingsAppliedResponse>((_, _) => settingsApplied.TrySetResult(true)));
+        await client.Subscribe(new EventHandler<AgentWarningResponse>((_, w) => outcome.TrySetResult("warning:" + w.Code)));
+        await client.Subscribe(new EventHandler<ConversationTextResponse>((_, _) => outcome.TrySetResult("line")));
+        await client.Subscribe(new EventHandler<ErrorResponse>((_, e) => { lock (errors) { errors.Add(e); } }));
+
+        var settings = BaseSettings();
+        settings.Agent.Listen = new Listen
+        {
+            Provider = new DeepgramListenProviderV2
+            {
+                Model = "flux-general-en",
+                EotThreshold = 0.7,
+                EotTimeoutMs = 5000,
+            },
+        };
+        settings.Agent.Think = new Think { Provider = new OpenAiThinkProvider { Model = "gpt-5.4-mini" } };
+        settings.Agent.ThinkLive = new ThinkLiveSettings
+        {
+            Provider = new DeepgramThinkLiveProvider { FrustrationMaxCount = 2 },
+        };
+        settings.Agent.Speak = new Speak
+        {
+            Provider = new DeepgramSpeakProvider { Version = "v2", Model = "flux-kit-en" },
+        };
+
+        try
+        {
+            (await client.Connect(settings)).Should().BeTrue("the agent must connect before a dynamic message is injected");
+            (await Task.WhenAny(settingsApplied.Task, Task.Delay(20000))).Should().Be(settingsApplied.Task,
+                "the server must apply the Think Live settings");
+
+            await client.SendInjectDynamicAgentMessage(new AgentInjectDynamicAgentMessageSchema());
+
+            (await Task.WhenAny(outcome.Task, Task.Delay(10000))).Should().Be(outcome.Task,
+                "the server must either speak a filler line or warn that none could be produced");
+            // With no turn in progress there is nothing to fill, so the documented answer is the warning.
+            // Speaking a line is also valid. A rejected frame would arrive as an Error instead.
+            (await outcome.Task).Should().BeOneOf("warning:" + AgentWarningCodes.DynamicFillerUnavailable, "line");
+            errors.Should().BeEmpty();
+        }
+        finally
+        {
+            await client.Stop();
+        }
+    }
 }

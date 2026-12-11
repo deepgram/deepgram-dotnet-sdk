@@ -111,6 +111,34 @@ public class AgentInjectAgentMessageSchema
 }
 
 /// <summary>
+/// Asks the Think Live model to generate a short filler line instead of speaking a fixed message.
+/// Requires <c>agent.think_live</c> in the Settings. No <c>message</c> is sent, because the model
+/// writes the line. If it cannot generate one, nothing is spoken and the server sends a
+/// <see cref="AgentWarningCodes.DynamicFillerUnavailable"/> warning.
+/// </summary>
+public class AgentInjectDynamicAgentMessageSchema
+{
+    [JsonPropertyName("type")]
+    public string Type { get; } = AgentClientTypes.InjectAgentMessage;
+
+    /// <summary>
+    /// Always true. The spec requires it, and it is what tells the server to generate the line.
+    /// </summary>
+    [JsonPropertyName("is_dynamic")]
+    public bool IsDynamic { get; } = true;
+
+    /// <summary>
+    /// How the injection interacts with an in-progress turn: "default", "queue" or "interrupt".
+    /// Omitted when unset, and the server then uses "default".
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [JsonPropertyName("behavior")]
+    public string? Behavior { get; set; }
+
+    public override string ToString() => JsonSerializer.Serialize(this, JsonSerializeOptions.DefaultOptions);
+}
+
+/// <summary>
 /// Returns the result of a client-side function invocation to the Agent.
 /// </summary>
 public class AgentFunctionCallResponseSchema

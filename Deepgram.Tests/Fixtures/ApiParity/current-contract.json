@@ -145,6 +145,16 @@
       "type": "Deepgram.Models.Agent.v2.WebSocket.DeepgramThinkProvider",
       "property": "VoicePromptOptOut",
       "wireName": "voice_prompt_opt_out"
+    },
+    {
+      "type": "Deepgram.Models.Agent.v2.WebSocket.AgentInjectDynamicAgentMessageSchema",
+      "property": "IsDynamic",
+      "wireName": "is_dynamic"
+    },
+    {
+      "type": "Deepgram.Models.Agent.v2.WebSocket.AgentInjectDynamicAgentMessageSchema",
+      "property": "Behavior",
+      "wireName": "behavior"
     }
   ]
 }

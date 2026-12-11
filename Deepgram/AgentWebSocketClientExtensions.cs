@@ -18,6 +18,7 @@ public static class AgentWebSocketClientExtensions
     public static Task SendUpdateSpeak(this IAgentWebSocketClient client, AgentUpdateSpeakSchema message) => Send(client, message);
     public static Task SendUpdatePrompt(this IAgentWebSocketClient client, AgentUpdatePromptSchema message) => Send(client, message);
     public static Task SendInjectAgentMessage(this IAgentWebSocketClient client, AgentInjectAgentMessageSchema message) => Send(client, message);
+    public static Task SendInjectDynamicAgentMessage(this IAgentWebSocketClient client, AgentInjectDynamicAgentMessageSchema message) => Send(client, message);
     public static Task SendFunctionCallResponse(this IAgentWebSocketClient client, AgentFunctionCallResponseSchema message) => Send(client, message);
     public static Task SendCustomToThinkProvider(this IAgentWebSocketClient client, AgentCustomToThinkProviderSchema message) => Send(client, message);
     public static Task SendForceEndTurn(this IAgentWebSocketClient client)
