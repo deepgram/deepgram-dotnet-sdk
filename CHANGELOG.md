@@ -1,5 +1,35 @@
 # Changelog
 
+## [7.8.0](https://github.com/deepgram/deepgram-dotnet-sdk/compare/7.7.0...7.8.0) (2026-12-11)
+
+
+### Features
+
+* **agent:** add dynamic agent message injection ([672b755](https://github.com/deepgram/deepgram-dotnet-sdk/commit/672b75536e8b0e7cac073d19eb46d5d62941aaf6))
+* **agent:** add dynamic agent message injection ([1af10d1](https://github.com/deepgram/deepgram-dotnet-sdk/commit/1af10d18e94ac8123093443cb99fde736a0cadf6))
+* **agent:** add NVIDIA think provider ([#512](https://github.com/deepgram/deepgram-dotnet-sdk/issues/512)) ([deced10](https://github.com/deepgram/deepgram-dotnet-sdk/commit/deced10c46d9aa74d8a36ef4b0b6018290c43389))
+* **flux:** add typed Warning message for Flux STT ([d94487e](https://github.com/deepgram/deepgram-dotnet-sdk/commit/d94487ed60f7b35573eadd4d61cbea0c0f5c1a62))
+* **flux:** add typed Warning message for Flux STT ([9d10808](https://github.com/deepgram/deepgram-dotnet-sdk/commit/9d1080836f2876da53e4dbdf0e75c0c67c29a9ce))
+* **flux:** expose SendForceEndTurn on IFluxWarningClient ([ed23f7a](https://github.com/deepgram/deepgram-dotnet-sdk/commit/ed23f7a40eec4acb61b687084aeac27cfc8b394b))
+* **listen:** add Configure success and failure responses ([#513](https://github.com/deepgram/deepgram-dotnet-sdk/issues/513)) ([f73ebac](https://github.com/deepgram/deepgram-dotnet-sdk/commit/f73ebac6ac35a101a6aaba4bf3ed93395299ddb4))
+
+
+### Bug Fixes
+
+* anchor URI scheme checks to leading prefix ([9d63d72](https://github.com/deepgram/deepgram-dotnet-sdk/commit/9d63d7209d30a327dcf41091c0bc3ddf76f10000))
+* anchor URI scheme checks to leading prefix ([b6e54f6](https://github.com/deepgram/deepgram-dotnet-sdk/commit/b6e54f6d9e3b5f68e0e60cecff5c1484429c537f))
+* drop trailing slash before appending version and trim in GetUri ([40ba48a](https://github.com/deepgram/deepgram-dotnet-sdk/commit/40ba48a7cebf2f789e6f4677bb510b311d7b0583))
+* keep append-version check unchanged in options and cover remaining GetUri sites ([dd423e4](https://github.com/deepgram/deepgram-dotnet-sdk/commit/dd423e40d71a52f783d9e8e60e11940af8e633ef))
+* keep bare schemes failing loudly and cover remaining trim sites ([aa29616](https://github.com/deepgram/deepgram-dotnet-sdk/commit/aa2961698f62ff2b9ede584346be7fadc0eb7f88))
+* redact secrets in Auth and Manage debug logs ([bc2cc6c](https://github.com/deepgram/deepgram-dotnet-sdk/commit/bc2cc6c5005a2e1699edd4b7059c0e99288476b0))
+* redact secrets in Auth and Manage debug logs ([f9b72f9](https://github.com/deepgram/deepgram-dotnet-sdk/commit/f9b72f90aa7a27cdaf498be10b18057133e2d1f1))
+* **rest:** apply current credentials on every request ([874b2d5](https://github.com/deepgram/deepgram-dotnet-sdk/commit/874b2d59de95336db0d744a1a4cc3679d4efb9ab))
+* **rest:** apply current credentials on every request ([a85ba47](https://github.com/deepgram/deepgram-dotnet-sdk/commit/a85ba474705c50b31e30a85bacf8fc334480888f))
+* **rest:** preserve request authentication overrides ([a25959d](https://github.com/deepgram/deepgram-dotnet-sdk/commit/a25959db0d262a4063e3324e6073c2b6c3b6b025))
+* **rest:** snapshot all SDK credentials ([83fea0f](https://github.com/deepgram/deepgram-dotnet-sdk/commit/83fea0f1285035a19dc40941efe4756c1af9a5ea))
+* **rest:** synchronize credential rotation ([9dae91b](https://github.com/deepgram/deepgram-dotnet-sdk/commit/9dae91bba4ff030c9f281a7528f0befb5031809d))
+* tolerate surrounding whitespace and anchor API version checks ([b84ffbd](https://github.com/deepgram/deepgram-dotnet-sdk/commit/b84ffbddaa7f982f71332aa63bb0735b38b0d994))
+
 ## [7.7.0](https://github.com/deepgram/deepgram-dotnet-sdk/compare/7.6.0...7.7.0) (2026-11-20)
 
 
