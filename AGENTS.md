@@ -4,7 +4,7 @@ Instructions for AI coding agents (Claude Code, Cursor, Codex, Copilot) and for 
 
 ## Repository purpose
 
-This is the official .NET SDK for the Deepgram API, published to NuGet as `Deepgram` (the SDK) and `Deepgram.Microphone` (a capture helper). The latest release tag is `7.5.1`. Both packages target `net8.0` and `netstandard2.0`. The SDK is hand-written: there is no code generator, no `fern/` folder, and no `.fernignore`. Edit the source directly. `API_SPEC_PARITY.md` records the reviewed API-spec baseline and the process for keeping this hand-written surface aligned with generated SDKs.
+This is the official .NET SDK for the Deepgram API, published to NuGet as `Deepgram` (the SDK) and `Deepgram.Microphone` (a capture helper). The latest release tag is `7.7.0`. Both packages target `net8.0` and `netstandard2.0`. The SDK is hand-written: there is no code generator, no `fern/` folder, and no `.fernignore`. Edit the source directly. `API_SPEC_PARITY.md` records the reviewed API-spec baseline and the process for keeping this hand-written surface aligned with generated SDKs.
 
 The package version is not stored in either project file. `Deepgram/Deepgram.csproj` has no `<Version>` element; Release Please tracks the next stable version in `version.txt` and `.github/.release-please-manifest.json`, then passes its release tag as `-p:Version=<tag>` at pack time.
 
@@ -85,7 +85,7 @@ Every command in this table was run on 2026-09-13 inside a `mcr.microsoft.com/do
 | --- | --- | --- |
 | Restore | `dotnet restore Deepgram.sln` | First step of every CI job |
 | Build | `dotnet build Deepgram.sln --configuration Release --no-restore` | The CI `build` job. `EnforceCodeStyleInBuild` and `AnalysisLevel` `latest` are on; at `7.1.1` the build emits analyzer warnings and zero errors. Do not add warning suppressions to get a build green |
-| Tests, CI command | `dotnet test Deepgram.sln` | The CI `test` job on every pull request and push to `main` and `release-v*`. At `7.1.1`: 412 tests, 406 pass, 6 skipped without a key, about 20 seconds |
+| Tests, CI command | `dotnet test Deepgram.sln` | The CI `test` job on every pull request and push to `main` and `release-v*`. At `7.7.0`: 897 tests, 872 pass, 25 skipped without a key, about 1 minute |
 | Tests, one project | `dotnet test Deepgram.Tests/Deepgram.Tests.csproj` | Same tests; `Deepgram.sln` contains no other test project |
 | One test class | `dotnet test Deepgram.Tests/Deepgram.Tests.csproj --filter FullyQualifiedName~FluxSpeakClientTests` | NUnit filter syntax |
 | Live tests | `DEEPGRAM_API_KEY=<key> dotnet test Deepgram.sln --configuration Release --no-restore` | What `tests-daily.yml` runs at 09:00 UTC. The six `Live_*` tests call `Assert.Ignore` when the key is unset; `GlobalTestEnvironment` snapshots the key at startup because `BearerTokenTests` clears it |
@@ -146,7 +146,7 @@ Most examples end with `Console.ReadKey()`, so they need an interactive terminal
 
 Release Please manages stable releases from `main`; the full process is in `.github/BRANCH_AND_RELEASE_PROCESS.md`.
 
-1. `main` must stay releasable. Consumers install a tagged version from NuGet (`dotnet add package Deepgram --version 7.5.1`).
+1. `main` must stay releasable. Consumers install a tagged version from NuGet (`dotnet add package Deepgram --version 7.7.0`).
 2. Conventional commits merged to `main` cause `release-please.yml` to create or update a Release Please PR. Merging that PR creates a plain-SemVer tag, GitHub release, and changelog, then restores and builds `Deepgram.sln` with `-p:Version=<tag>`, packs both packages, and pushes them to nuget.org with the `NUGET_API_KEY` secret.
 3. Pre-release tags (`7.2.0-dev.1`, `-alpha.N`, `-beta.N`, `-rc.N`) run `CD-dev.yml`, which packs `Deepgram.DevBuild.sln` as `Deepgram.Unstable.SDK.Builds`.
 4. After a successful NuGet publication, the Release Please workflow requests a refresh of the Context7 repository index.

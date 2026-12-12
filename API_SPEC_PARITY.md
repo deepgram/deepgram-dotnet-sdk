@@ -7,11 +7,20 @@ SDK changes do not automatically reach C#. Use this document to keep the public
 ## Baseline
 
 - **API definitions:** `deepgram/deepgram-docs`
-- **Reviewed spec snapshot:** `229defd4c32f220af07902c24efca5e94b4c47a4`
-  (`2026-11-10`)
-- **.NET SDK baseline:** `7.5.1`
-- **Generated SDKs reviewed against the same snapshot:** Java `0.11.5`,
-  JavaScript `5.20.0`, and Python `7.19.0`
+- **Reviewed spec snapshot:** `ecef023aaf811e314e52e3f8cb9c3fc4de4064c8`
+  (`2026-12-08`, the latest commit touching `api/specs` on `deepgram-docs` `origin/main` as of 2026-12-09)
+- **Previous snapshot:** `229defd4c32f220af07902c24efca5e94b4c47a4`
+  (`2026-11-10`). 14 of the 18 rows below were implemented against it. The other
+  4 were added at `ecef023aa` (the NVIDIA Think provider, dynamic agent message
+  injection, the `/v1/listen` Configure responses and the Flux STT `Warning`).
+  The snapshot-to-snapshot diff is recorded under "Spec changes since 229defd".
+- **.NET SDK baseline:** `7.7.0` (tag `4c98eb9`) plus unreleased `main`, verified on 2026-12-09
+- **Contract fixture:** `Deepgram.Tests/Fixtures/ApiParity/current-contract.json` keeps its own
+  `specSnapshot` (`229defd`), which no test compares with the snapshot above. It
+  records the wire fields of implemented rows, so it only changes when a row does.
+- **Generated SDKs:** reviewed against `229defd` only (Java `0.11.5`,
+  JavaScript `5.20.0`, Python `7.19.0`). They have not been re-reviewed against
+  `ecef023aa`.
 
 `deepgram-docs` can receive content-only changes after this commit. Before
 treating an update as an SDK change, inspect the diff under
@@ -41,6 +50,30 @@ files.
 | Voice Agent `conversational_behavior` | `ConversationTextResponse` | Supported | Values dispatch typed and legacy/self-hosted payloads default to `default`. |
 | Voice Agent Deepgram Think provider options | `DeepgramThinkProvider` | Supported | Full provider serialization plus a gated SettingsApplied integration test. |
 
+### Spec changes since `229defd`
+
+`git diff 229defd..ecef023aa -- api/specs` touches only Voice Agent schemas
+(4 commits: #1308, #1414, #1427, #1435). No Listen, Speak or Flux surface
+changed.
+
+| API surface | SDK model or client | Status | Required regression coverage |
+| --- | --- | --- | --- |
+| Think models catalog `nvidia` and `deepgram` variants, discriminated on `provider` (#1427, #1435) | `AgentThinkModelsResponse`, `AgentThinkModel` (`id`, `name`, `provider` as strings) | Supported (untested) | Every variant has the same three fields, so the flat model reads them. Add a fixture case in `AgentCatalogClientTests` with `nvidia` and `deepgram` entries. |
+| Voice Agent Deepgram speak provider, more `flux-*` voices (#1414; `version: v2` and `flux-*` voices already existed at `229defd`) | `DeepgramSpeakProvider` (`Version`, `Model` as strings) | Supported (untested) | Model names are strings, so new voices need no change. Add one serialization case for `version: v2` with a `flux-*` model. |
+| `think.endpoint` rules (#1308) | `Endpoint` (`URL`, `Headers` nullable) | Supported | Wire shape unchanged. The server now rejects a `deepgram` provider that has an endpoint (`INVALID_SETTINGS`), and `headers` is optional. Document this in the examples, no model change. |
+| `UpdatePrompt` appends to the current system prompt (#1308) | `AgentUpdatePromptSchema` | Supported | Wire shape unchanged. Description-only change. Check README and `docs/codedocs` wording before claiming it replaces the prompt. |
+
+The 2026-12-08 full spec audit also checked: `AgentInjectAgentMessageSchema` (the type
+`SendInjectAgentMessage` accepts) already sends `message` and `behavior`; the
+older `InjectAgentMessageSchema` that sends `content` is not referenced by any
+client. `ClientFactory.CreateSelfHostedClient` is already `[Obsolete]` and
+points to the client that uses the spec route
+`self-hosted/distribution/credentials`. The `/v1/speak` WebSocket
+`speed` and `mip_opt_out` parameters are already on
+`Models/Speak/v2/WebSocket/SpeakSchema.cs`, which is the schema the current
+`SpeakWebSocketClient` uses; the `Models/Speak/v1/WebSocket` copy belongs to the
+frozen, deprecated v1 client.
+
 The expanded Flux TTS voice roster is not listed as a gap. The .NET SDK accepts
 model names as strings, so newly listed server models work without a generated
 enum update.
@@ -57,6 +90,8 @@ the ordinary test job and fails when a recorded field or its wire name disappear
    streaming schemas.
 3. **Voice Agent Think Live:** add settings, control and event types, function
    filler options, and conversational behavior.
+4. **Spec-change fixtures:** add the catalog and Flux-speak fixture cases
+   from "Spec changes since 229defd".
 
 Each implementation PR must update this matrix from `Pending` to `Supported`
 and link its focused unit tests. Use additive public models and omit unset
