@@ -127,21 +127,11 @@ public class Microphone
 
     public void Mute()
     {
-        if (_stream != null)
-        {
-            return;
-        }
-
         _isMuted = true;
     }
 
     public void Unmute()
     {
-        if (_stream != null)
-        {
-            return;
-        }
-
         _isMuted = false;
     }
 
