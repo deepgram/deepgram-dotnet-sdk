@@ -1676,16 +1676,16 @@ await flux.Connect(new FluxSchema
   `Authorization` header is sent. If you pass a key, it is sent as `Authorization: token <key>`.
 - **Plain `ws://`.** Use a `ws://` address for a server without TLS. A WebSocket `BaseAddress`
   that starts with `http://` or `https://` is rewritten to `wss://`, so `http://127.0.0.1:8320`
-  would try TLS and fail to connect.
-- **Paths.** The base address gets `/v1` appended, and each client then builds its own path:
-  `/v2/listen` (Flux), `/v1/listen` (Listen), `/v1/speak` (Aura streaming) and
-  `/v1/agent/converse` (Voice Agent). Flux sends only the query parameters you set, so a server
-  that rejects unknown parameters sees nothing extra. The Voice Agent `Settings` message also
-  carries `mip_opt_out` and `language` even when you set neither.
+  tries TLS and fails to connect.
+- **Paths.** The base address gets `/v1` appended. Listen and Aura streaming build on that
+  segment, giving `/v1/listen` and `/v1/speak`; Flux STT and Voice Agent replace it with their own
+  full path, giving `/v2/listen` and `/v1/agent/converse`. Flux STT sends only the query
+  parameters you set, so a server that rejects unknown parameters sees nothing extra. The Voice
+  Agent `Settings` message also carries `mip_opt_out` and `language` even when you set neither.
 - **Server-specific messages.** A server may send message types this SDK has no type for. The
-  Flux and Voice Agent clients raise them through the `Unhandled` event, with the original JSON in
-  `Raw`. To send a message the SDK has no method for, use `SendMessageImmediately` with the UTF-8
-  bytes of the JSON; it goes out as a text frame.
+  Flux STT and Voice Agent clients raise them through the `Unhandled` event, with the original
+  JSON in `Raw`. To send a message the SDK has no method for, use `SendMessageImmediately` with
+  the UTF-8 bytes of the JSON; it goes out as a text frame.
 - **Busy servers.** A server that admits one stream at a time can reject the upgrade with HTTP
   429. See [WebSocket handshake errors](#websocket-handshake-errors).
 

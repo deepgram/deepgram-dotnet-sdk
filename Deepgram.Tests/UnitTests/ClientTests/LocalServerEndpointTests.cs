@@ -119,6 +119,12 @@ public class LocalServerEndpointTests
         {
             var settings = await connection.ReadFrameAsync();
             settings.Text.Should().Contain("\"type\":\"Settings\"");
+
+            // Settings carries these two even though this test sets neither, which is what the
+            // "Local and on-device servers" README section tells a local server to expect.
+            settings.Text.Should().Contain("\"mip_opt_out\":false");
+            settings.Text.Should().Contain("\"language\":\"en\"");
+
             foreach (var message in serverMessages)
             {
                 await connection.SendTextAsync(message);
