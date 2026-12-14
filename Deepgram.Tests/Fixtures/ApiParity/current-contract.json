@@ -229,7 +229,8 @@
     {
       "type": "Deepgram.Models.Agent.v2.WebSocket.Speak",
       "property": "SpeakProviders",
-      "wireName": "speak"
+      "wireName": "speak",
+      "note": "The model serializes this as {\"speak\":[...]}, but the Settings frame hoists the array to agent.speak. This entry only guards the model attribute. AgentSettingsSpeakWireTests guards the frame."
     }
   ]
 }

@@ -198,7 +198,9 @@ public class Client : AbstractWebSocketClient, IAgentProtocolClient
     /// A section built from a provider list (<see cref="Speak.SpeakProviders"/>) serializes as
     /// <c>{"speak":[...]}</c>, but the Settings message takes the array itself as the section value
     /// (<c>agent.speak:[...]</c>), as the spec's single-or-array union says. The array takes
-    /// precedence over the single provider and endpoint, as documented on the model.
+    /// precedence over the single provider and endpoint, as documented on the model. An empty list
+    /// is dropped instead of sent as <c>[]</c>: the section is then left to the cleanup in
+    /// <see cref="BuildSettingsPayload"/>, which removes it (or keeps a single provider that was also set).
     /// </summary>
     private static void UnwrapProviderArray(JsonObject agent, string section)
     {
@@ -208,7 +210,10 @@ public class Client : AbstractWebSocketClient, IAgentProtocolClient
             && listNode is JsonArray list)
         {
             sectionObj.Remove(section);
-            agent[section] = list;
+            if (list.Count > 0)
+            {
+                agent[section] = list;
+            }
         }
     }
 

@@ -661,33 +661,34 @@ settings.Agent.Speak = new Speak
     Provider = new DeepgramSpeakProvider { Model = "aura-2-thalia-en" },
 };
 
-// Option 2 (use instead of Option 1): several speak providers, tried in order (fallback
-// support). This is sent as
-// "agent": { "speak": [ ... ] }. When SpeakProviders is set it takes precedence over Provider.
-settings.Agent.Speak = new Speak
-{
-    SpeakProviders = new List<SpeakProviderConfig>
-    {
-        // Primary provider: Deepgram
-        new SpeakProviderConfig
-        {
-            Provider = new DeepgramSpeakProvider { Model = "aura-2-zeus-en" },
-        },
-        // Fallback provider: OpenAI
-        new SpeakProviderConfig
-        {
-            Provider = new OpenAiSpeakProvider { Model = "tts-1", Voice = "shimmer" },
-            Endpoint = new Endpoint
-            {
-                URL = "https://api.openai.com/v1/audio/speech",
-                Headers = new Dictionary<string, string>
-                {
-                    { "authorization", "Bearer {{OPENAI_API_KEY}}" },
-                },
-            },
-        },
-    },
-};
+// Option 2 (use instead of Option 1, so it is commented out here): several speak providers,
+// tried in order (fallback support). This is sent as "agent": { "speak": [ ... ] }.
+// When SpeakProviders is set, Provider and Endpoint on the same Speak are not sent. An empty list
+// counts as not set.
+// settings.Agent.Speak = new Speak
+// {
+//     SpeakProviders = new List<SpeakProviderConfig>
+//     {
+//         // Primary provider: Deepgram
+//         new SpeakProviderConfig
+//         {
+//             Provider = new DeepgramSpeakProvider { Model = "aura-2-zeus-en" },
+//         },
+//         // Fallback provider: OpenAI
+//         new SpeakProviderConfig
+//         {
+//             Provider = new OpenAiSpeakProvider { Model = "tts-1", Voice = "shimmer" },
+//             Endpoint = new Endpoint
+//             {
+//                 URL = "https://api.openai.com/v1/audio/speech",
+//                 Headers = new Dictionary<string, string>
+//                 {
+//                     { "authorization", "Bearer {{OPENAI_API_KEY}}" },
+//                 },
+//             },
+//         },
+//     },
+// };
 
 // Connect to Deepgram Voice Agent
 await agentClient.Connect(settings);

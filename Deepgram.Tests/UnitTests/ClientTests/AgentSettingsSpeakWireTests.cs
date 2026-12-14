@@ -16,7 +16,11 @@ namespace Deepgram.Tests.UnitTests.ClientTests;
 [TestFixture]
 public class AgentSettingsSpeakWireTests
 {
-    private static async Task<JsonElement> SendSettings(Speak speak)
+    private static async Task<JsonElement> SendSettings(Speak speak) =>
+        (await SendAgentSection(speak)).GetProperty("speak");
+
+    /// <summary>The <c>agent</c> object of the Settings frame the client sends for this speak config.</summary>
+    private static async Task<JsonElement> SendAgentSection(Speak speak)
     {
         using var server = new LoopbackWebSocketServer(async connection =>
         {
@@ -42,7 +46,7 @@ public class AgentSettingsSpeakWireTests
             server.DataFrames.TryPeek(out var frame).Should().BeTrue("the client sends Settings on connect");
             using var document = JsonDocument.Parse(frame!.Text);
             document.RootElement.GetProperty("type").GetString().Should().Be("Settings");
-            return document.RootElement.GetProperty("agent").GetProperty("speak").Clone();
+            return document.RootElement.GetProperty("agent").Clone();
         }
         finally
         {
@@ -92,6 +96,32 @@ public class AgentSettingsSpeakWireTests
 
         using (new AssertionScope())
         {
+            speak.ValueKind.Should().Be(JsonValueKind.Object);
+            speak.GetProperty("provider").GetProperty("model").GetString().Should().Be("aura-2-thalia-en");
+            speak.TryGetProperty("speak", out _).Should().BeFalse();
+        }
+    }
+
+    [Test]
+    public async Task An_Empty_SpeakProviders_List_Should_Not_Send_An_Empty_Array()
+    {
+        var agent = await SendAgentSection(new Speak { SpeakProviders = new List<SpeakProviderConfig>() });
+
+        agent.TryGetProperty("speak", out _).Should().BeFalse("an empty list is dropped like any other empty section");
+    }
+
+    [Test]
+    public async Task An_Empty_SpeakProviders_List_Should_Fall_Back_To_The_Single_Provider()
+    {
+        var agent = await SendAgentSection(new Speak
+        {
+            Provider = new DeepgramSpeakProvider { Model = "aura-2-thalia-en" },
+            SpeakProviders = new List<SpeakProviderConfig>(),
+        });
+
+        using (new AssertionScope())
+        {
+            var speak = agent.GetProperty("speak");
             speak.ValueKind.Should().Be(JsonValueKind.Object);
             speak.GetProperty("provider").GetProperty("model").GetString().Should().Be("aura-2-thalia-en");
             speak.TryGetProperty("speak", out _).Should().BeFalse();
