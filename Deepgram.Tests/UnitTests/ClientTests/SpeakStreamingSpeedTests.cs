@@ -83,6 +83,14 @@ public class SpeakStreamingSpeedTests
     }
 
     [Test]
+    public void GetUri_Should_Send_MipOptOut_True_When_Set()
+    {
+        var uri = Client.GetUri(_options, new SpeakSchema { Model = "aura-2-thalia-en", MipOptOut = true });
+
+        uri.Query.Should().Contain("mip_opt_out=true");
+    }
+
+    [Test]
     public void GetUri_Should_Omit_MipOptOut_When_Unset()
     {
         var uri = Client.GetUri(_options, new SpeakSchema { Model = "aura-2-thalia-en" });
