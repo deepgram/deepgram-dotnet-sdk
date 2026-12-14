@@ -87,6 +87,26 @@ public class DeepgramWsClientOptions : IDeepgramClientOptions, IAuthenticationHe
     public Action<ClientWebSocketOptions>? ConfigureClientWebSocket { get; set; }
 
     /// <summary>
+    /// Optional factory that creates and connects the <see cref="WebSocket"/> the Listen, Speak, Agent, Flux STT, and
+    /// Flux TTS WebSocket clients use, in place of the SDK's own <see cref="ClientWebSocket"/>. Use it to route the
+    /// connection through something other than a plain socket: a test double, a recording or replaying wrapper, a proxy,
+    /// or a non-WebSocket transport exposed as a <see cref="WebSocket"/>. The client still builds the messages, parses
+    /// the responses and raises the events; only the connection changes.
+    /// <para>
+    /// The factory receives the URI and the request headers (authentication included) and returns an open socket. When
+    /// it is set, <see cref="ConfigureClientWebSocket"/> and the SDK's own header handling do not apply, because the
+    /// factory owns the connection. The deprecated v1 WebSocket clients ignore it. Defaults to null, which uses the
+    /// SDK's <see cref="ClientWebSocket"/>.
+    /// </para>
+    /// <para>
+    /// A failure the factory throws surfaces from <c>Connect</c> as it does for the default socket. With
+    /// <see cref="ThrowDeepgramWebSocketExceptions"/> set, a <see cref="WebSocketException"/> from the factory is wrapped in a
+    /// <see cref="Deepgram.Models.Exceptions.v1.DeepgramWebSocketException"/>.
+    /// </para>
+    /// </summary>
+    public DeepgramWebSocketFactory? WebSocketFactory { get; set; }
+
+    /// <summary>
     /// Enable sending KeepAlives for Listen Streaming
     /// </summary>
     public decimal AutoFlushReplyDelta { get; set; } = 0;

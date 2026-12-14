@@ -24,6 +24,7 @@ Power your apps with world-class speech and Language AI models.
   - [Streaming Audio](#streaming-audio)
     - [WebSocket handshake errors](#websocket-handshake-errors)
     - [Detecting dead WebSocket connections](#detecting-dead-websocket-connections)
+    - [Supplying your own WebSocket](#supplying-your-own-websocket)
   - [Flux - Conversational Speech Recognition (Preview)](#flux---conversational-speech-recognition-preview)
   - [Flux Text to Speech](#flux-text-to-speech)
   - [Voice Agent](#voice-agent)
@@ -399,6 +400,45 @@ own socket. The versioned `ClientFactory.CreateSpeakWebSocketClient(version, ...
 `DeepgramHttpClientOptions`, so it cannot carry the setting on either version. Use the default
 `ClientFactory.CreateListenWebSocketClient(...)` and `ClientFactory.CreateSpeakWebSocketClient(...)`,
 which return the current clients.
+
+### Supplying your own WebSocket
+
+Set `DeepgramWsClientOptions.WebSocketFactory` to take over the connection itself. The Listen, Speak,
+Agent, Flux STT, and Flux TTS WebSocket clients still build the messages, parse the responses and raise
+the events. Only the socket they use changes, so you can record or replay a session, put a test double
+under the client, route through a proxy, or expose a transport that is not a plain WebSocket as a
+`System.Net.WebSockets.WebSocket`.
+
+The factory receives the URI and the request headers (authentication included) and returns an open
+`WebSocket`. The client owns the socket from then on and disposes it when the connection ends.
+
+```csharp
+using System.Net.WebSockets;
+using Deepgram;
+using Deepgram.Models.Authenticate.v1;
+
+var options = new DeepgramWsClientOptions
+{
+    WebSocketFactory = async (uri, headers, cancellationToken) =>
+    {
+        var socket = new ClientWebSocket();
+        foreach (var header in headers)
+        {
+            socket.Options.SetRequestHeader(header.Key, header.Value);
+        }
+
+        await socket.ConnectAsync(uri, cancellationToken);
+        return socket; // or return a WebSocket that wraps it and records every frame
+    },
+};
+var agentClient = ClientFactory.CreateAgentWebSocketClient(options: options);
+```
+
+With a factory set, `ConfigureClientWebSocket` does not run, because the factory owns the connection. The
+token the factory receives is cancelled when the connect times out or the client is stopped or disposed.
+A failure the factory throws surfaces from `Connect` as it does for the default socket, and
+`ThrowDeepgramWebSocketExceptions` wraps a `WebSocketException` from the factory the same way. The
+deprecated v1 clients ignore the option. Leave it unset and nothing changes.
 ### Audio sent while disconnected
 
 `Send`, `SendBinary`, `SendMessage`, and the Aura TTS `SpeakWithText` queue each message for a
