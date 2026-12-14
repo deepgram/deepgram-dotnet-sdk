@@ -439,6 +439,11 @@ token the factory receives is cancelled when the connect times out or the client
 A failure the factory throws surfaces from `Connect` as it does for the default socket, and
 `ThrowDeepgramWebSocketExceptions` wraps a `WebSocketException` from the factory the same way. The
 deprecated v1 clients ignore the option. Leave it unset and nothing changes.
+
+If you extend `AbstractWebSocketClient`, the protected `_clientWebSocket` field is null for the whole
+connection when a factory is set, because the factory's socket is not a `ClientWebSocket`. Read the
+connection state through `State()` and `IsConnected()` instead.
+
 ### Audio sent while disconnected
 
 `Send`, `SendBinary`, `SendMessage`, and the Aura TTS `SpeakWithText` queue each message for a

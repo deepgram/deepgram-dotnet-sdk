@@ -160,7 +160,7 @@ public class WebSocketFactoryLiveIntegrationTests
     [Test]
     public async Task Live_Flux_Should_Connect_Over_A_Factory_Socket_And_Record_The_Frames()
     {
-        var apiKey = RequireApiKey("DEEPGRAM_API_KEY is not set. Skipping the WebSocketFactory Flux integration test.");
+        var apiKey = RequireApiKey("DEEPGRAM_API_KEY is not set. Skipping the WebSocketFactory Flux STT integration test.");
         var made = new List<RecordingWebSocket>();
         var headerNames = new List<string>();
         var options = new DeepgramWsClientOptions(apiKey: apiKey)
@@ -175,7 +175,7 @@ public class WebSocketFactoryLiveIntegrationTests
         try
         {
             (await client.Connect(new FluxSchema { Model = "flux-general-en", Encoding = "linear16", SampleRate = 16000 }))
-                .Should().BeTrue("the Flux endpoint must accept a connection made by the factory");
+                .Should().BeTrue("the Flux STT endpoint must accept a connection made by the factory");
             connectedInTime = await Task.WhenAny(connected.Task, Task.Delay(15000)) == connected.Task;
         }
         finally
@@ -185,7 +185,7 @@ public class WebSocketFactoryLiveIntegrationTests
 
         using (new AssertionScope())
         {
-            connectedInTime.Should().BeTrue("Flux sends Connected over the factory's socket");
+            connectedInTime.Should().BeTrue("Flux STT sends Connected over the factory's socket");
             made.Should().ContainSingle();
             made[0].ReceivedText.Should().Contain(frame => frame.Contains("\"type\":\"Connected\""));
         }

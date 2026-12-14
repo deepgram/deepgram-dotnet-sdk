@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: MIT
 
 using System.Net.WebSockets;
+using Deepgram.Abstractions.v2;
 using Deepgram.Models.Authenticate.v1;
 using Deepgram.Models.Exceptions.v1;
 using Deepgram.Tests.Fakes;
@@ -269,6 +270,38 @@ public class WebSocketFactoryTests
 
         await act.Should().ThrowAsync<InvalidOperationException>();
         client.IsConnected().Should().BeFalse();
+    }
+
+    [Test]
+    public async Task A_Factory_That_Returns_A_Socket_That_Is_Not_Open_Should_Fail_The_Connect_And_Dispose_It()
+    {
+        var notOpen = new ScriptedWebSocket();
+        notOpen.Abort();
+        var options = new DeepgramWsClientOptions(onPrem: true)
+        {
+            WebSocketFactory = (_, _, _) => Task.FromResult<WebSocket>(notOpen),
+        };
+        var client = ClientFactory.CreateAgentWebSocketClient(options: options);
+
+        var connected = await client.Connect(new AgentSettings());
+
+        using (new AssertionScope())
+        {
+            connected.Should().BeFalse("only an open socket counts as connected");
+            client.IsConnected().Should().BeFalse();
+            notOpen.Disposed.Should().BeTrue("the client owns the socket the factory returned, so it disposes it");
+        }
+    }
+
+    [Test]
+    public void Abort_After_Dispose_Should_Not_Throw()
+    {
+        var socket = new DeferredWebSocket();
+        socket.Dispose();
+
+        var act = () => socket.Abort();
+
+        act.Should().NotThrow();
     }
 
     [Test]

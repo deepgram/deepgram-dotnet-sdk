@@ -17,6 +17,11 @@ public abstract class AbstractWebSocketClient : IDisposable
     #region Fields
     protected readonly IDeepgramClientOptions _deepgramClientOptions;
 
+    /// <summary>
+    /// The SDK-created socket. It stays null for the whole connection when
+    /// <see cref="DeepgramWsClientOptions.WebSocketFactory"/> is set, because the factory's socket is
+    /// not a <see cref="ClientWebSocket"/>. Use <c>State()</c> or <c>IsConnected()</c> to read the connection.
+    /// </summary>
     protected ClientWebSocket? _clientWebSocket;
     protected CancellationTokenSource? _cancellationTokenSource;
 

@@ -86,7 +86,20 @@ internal sealed class DeferredWebSocket : WebSocket
 
     public override void Abort()
     {
-        _connectCancellation.Cancel();
+        try
+        {
+            _connectCancellation.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+            // Disposed already: the inner socket was disposed with it, so there is nothing left to abort.
+            return;
+        }
+        catch (AggregateException)
+        {
+            // a cancellation callback threw; the token is still cancelled
+        }
+
         Volatile.Read(ref _inner)?.Abort();
     }
 
