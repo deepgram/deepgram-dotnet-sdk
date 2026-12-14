@@ -11,9 +11,12 @@ public class SpeakStreamingSpeedLiveIntegrationTests
     // 1.2 exercises the fractional form; 1.0 is the default but .NET renders the double as
     // "1", so the integer-rendered form needs its own live confirmation that the server
     // accepts it rather than only a local URI-builder assertion.
-    [TestCase(1.2)]
-    [TestCase(1.0)]
-    public async Task Live_Speak_Streaming_Speed_Should_Be_Accepted_And_Synthesize_Audio(double speed)
+    // The (1.0, true) case also covers mip_opt_out: opt-out has no observable output, so it only
+    // proves the server accepts the parameter and still synthesizes audio.
+    [TestCase(1.2, null)]
+    [TestCase(1.0, null)]
+    [TestCase(1.0, true)]
+    public async Task Live_Speak_Streaming_Speed_And_MipOptOut_Should_Be_Accepted_And_Synthesize_Audio(double speed, bool? mipOptOut)
     {
         var apiKey = GlobalTestEnvironment.DeepgramApiKeyAtStartup
             ?? Environment.GetEnvironmentVariable("DEEPGRAM_API_KEY");
@@ -43,8 +46,9 @@ public class SpeakStreamingSpeedLiveIntegrationTests
             Encoding = "linear16",
             SampleRate = 24000,
             Speed = speed,
+            MipOptOut = mipOptOut,
         });
-        connected.Should().BeTrue("the live Speak endpoint must accept the speed parameter");
+        connected.Should().BeTrue($"the live Speak endpoint must accept speed {speed} with mip_opt_out {(mipOptOut?.ToString() ?? "unset")}");
 
         client.SpeakWithText("Deepgram streaming speed control.");
         client.Flush();
