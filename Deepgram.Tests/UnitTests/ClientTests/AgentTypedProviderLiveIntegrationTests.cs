@@ -216,7 +216,7 @@ public class AgentTypedProviderLiveIntegrationTests
         };
         settings.Agent.Think = new Think
         {
-            ThinkProviders = new List<Think>
+            ThinkProviders = new List<ThinkProviderConfig>
             {
                 new() { Provider = new DeepgramThinkProvider { Model = "phonellm-mini-alpha-2-fp8" } },
                 new() { Provider = new OpenAiThinkProvider { Model = "gpt-4o-mini" } },

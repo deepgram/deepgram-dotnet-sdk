@@ -700,15 +700,24 @@ settings.Agent.Listen = new Listen
 };
 settings.Agent.Greeting = "Hello, I'm your AI assistant.";
 
-// To give the agent several LLMs, set ThinkProviders instead of Provider. Each item is a full Think
-// (provider, endpoint, prompt, functions), and the list is sent as "agent": { "think": [ ... ] }.
-// ThinkProviders takes precedence over the single Provider.
+// To give the agent several LLMs, set ThinkProviders instead of Provider. Each item is a
+// ThinkProviderConfig (provider, endpoint, prompt, functions, context length), and the list is
+// sent as "agent": { "think": [ ... ] }. When ThinkProviders is set it takes precedence over this
+// object's own Provider, Endpoint, Prompt, Functions and ContextLength.
 // settings.Agent.Think = new Think
 // {
-//     ThinkProviders = new List<Think>
+//     ThinkProviders = new List<ThinkProviderConfig>
 //     {
-//         new Think { Provider = new OpenAiThinkProvider { Model = "gpt-4o-mini" }, Prompt = "..." },
-//         new Think { Provider = new DeepgramThinkProvider { Model = "phonellm-mini-alpha-2-fp8" }, Prompt = "..." },
+//         new ThinkProviderConfig
+//         {
+//             Provider = new OpenAiThinkProvider { Model = "gpt-4o-mini" },
+//             Prompt = "...",
+//         },
+//         new ThinkProviderConfig
+//         {
+//             Provider = new DeepgramThinkProvider { Model = "phonellm-mini-alpha-2-fp8" },
+//             Prompt = "...",
+//         },
 //     },
 // };
 

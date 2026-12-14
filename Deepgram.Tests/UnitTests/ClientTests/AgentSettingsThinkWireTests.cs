@@ -53,7 +53,7 @@ public class AgentSettingsThinkWireTests
     {
         var think = await SendSettings(new Think
         {
-            ThinkProviders = new List<Think>
+            ThinkProviders = new List<ThinkProviderConfig>
             {
                 new() { Provider = new DeepgramThinkProvider { Model = "phonellm-mini-alpha-2-fp8" }, Prompt = "Be brief" },
                 new()
@@ -82,6 +82,69 @@ public class AgentSettingsThinkWireTests
     }
 
     [Test]
+    public async Task A_Think_Array_Item_Should_Carry_Its_Own_Functions_And_Context_Length()
+    {
+        var think = await SendSettings(new Think
+        {
+            ThinkProviders = new List<ThinkProviderConfig>
+            {
+                new()
+                {
+                    Provider = new OpenAiThinkProvider { Model = "gpt-4o-mini" },
+                    ContextLength = "max",
+                    Functions = new List<Function>
+                    {
+                        new()
+                        {
+                            Name = "get_weather",
+                            Description = "Look up the weather for a city",
+                            Parameters = new Dictionary<string, object> { { "type", "object" } },
+                            DeferUntilEot = true,
+                        },
+                    },
+                },
+                new() { Provider = new DeepgramThinkProvider { Model = "phonellm-mini-alpha-2-fp8" }, ContextLength = 4096 },
+            },
+        });
+
+        using (new AssertionScope())
+        {
+            think.ValueKind.Should().Be(JsonValueKind.Array);
+
+            var functions = think[0].GetProperty("functions");
+            functions.ValueKind.Should().Be(JsonValueKind.Array);
+            functions.GetArrayLength().Should().Be(1);
+            functions[0].GetProperty("name").GetString().Should().Be("get_weather");
+            functions[0].GetProperty("description").GetString().Should().Be("Look up the weather for a city");
+            functions[0].GetProperty("parameters").GetProperty("type").GetString().Should().Be("object");
+            functions[0].GetProperty("defer_until_eot").GetBoolean().Should().BeTrue();
+
+            think[0].GetProperty("context_length").GetString().Should().Be("max");
+            think[1].GetProperty("context_length").GetInt32().Should().Be(4096);
+            think[1].TryGetProperty("functions", out _).Should().BeFalse("an item sends only what it sets");
+        }
+    }
+
+    [Test]
+    public async Task A_Think_Array_Item_Cannot_Carry_A_Nested_Think_Array()
+    {
+        var think = await SendSettings(new Think
+        {
+            ThinkProviders = new List<ThinkProviderConfig>
+            {
+                new() { Provider = new OpenAiThinkProvider { Model = "gpt-4o-mini" } },
+            },
+        });
+
+        using (new AssertionScope())
+        {
+            think.ValueKind.Should().Be(JsonValueKind.Array);
+            think[0].TryGetProperty("think", out _).Should()
+                .BeFalse("ThinkProviderConfig has no array property, so agent.think[n].think cannot be built");
+        }
+    }
+
+    [Test]
     public async Task A_Single_Think_Object_Should_Still_Be_Sent_As_An_Object()
     {
         var think = await SendSettings(new Think
@@ -105,7 +168,7 @@ public class AgentSettingsThinkWireTests
         var think = await SendSettings(new Think
         {
             Provider = new OpenAiThinkProvider { Model = "gpt-4o-mini" },
-            ThinkProviders = new List<Think>
+            ThinkProviders = new List<ThinkProviderConfig>
             {
                 new() { Provider = new DeepgramThinkProvider { Model = "phonellm-mini-alpha-2-fp8" } },
             },
@@ -126,7 +189,7 @@ public class AgentSettingsThinkWireTests
         {
             Think = new Think
             {
-                ThinkProviders = new List<Think>
+                ThinkProviders = new List<ThinkProviderConfig>
                 {
                     new() { Provider = new DeepgramThinkProvider { Model = "phonellm-mini-alpha-2-fp8" } },
                     new() { Provider = new OpenAiThinkProvider { Model = "gpt-4o-mini" } },

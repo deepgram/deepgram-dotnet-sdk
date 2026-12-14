@@ -42,11 +42,59 @@ public record Think
     /// provider, endpoint, prompt, functions and context length. When this property is set, it takes
     /// precedence over this object's own Provider, Endpoint, Prompt, Functions and ContextLength, and
     /// the Settings message carries it as <c>agent.think: [ ... ]</c> (the spec allows a single think
-    /// object or an array there).
+    /// object or an array there). The item type is <see cref="ThinkProviderConfig"/> rather than
+    /// <see cref="Think"/> so an item cannot carry a nested array of its own, which the spec does
+    /// not allow and the server would reject.
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     [JsonPropertyName("think")]
-    public List<Think>? ThinkProviders { get; set; }
+    public List<ThinkProviderConfig>? ThinkProviders { get; set; }
+
+    /// <summary>
+    /// Override ToString method to serialize the object
+    /// </summary>
+    public override string ToString()
+    {
+        return JsonSerializer.Serialize(this, JsonSerializeOptions.DefaultOptions);
+    }
+}
+
+/// <summary>
+/// One item of the <c>agent.think</c> array. It carries everything a single think configuration
+/// can carry, but no nested array, which keeps <c>agent.think[n].think</c> unrepresentable. This
+/// mirrors <see cref="SpeakProviderConfig"/> for the <c>agent.speak</c> array.
+/// </summary>
+public record ThinkProviderConfig
+{
+    /// <summary>
+    /// The provider configuration for this specific LLM.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [JsonPropertyName("provider")]
+    public dynamic Provider { get; set; } = new Provider();
+
+    /// <summary>
+    /// Custom endpoint for this specific provider.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [JsonPropertyName("endpoint")]
+    public Endpoint? Endpoint { get; set; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [JsonPropertyName("prompt")]
+    public string? Prompt { get; set; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [JsonPropertyName("functions")]
+    public List<Function>? Functions { get; set; }
+
+    /// <summary>
+    /// The context length, which can be an integer or the literal string "max".
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [JsonPropertyName("context_length")]
+    // The object type allows for both integer and string values, accommodating the "max" case.
+    public object? ContextLength { get; set; }
 
     /// <summary>
     /// Override ToString method to serialize the object
