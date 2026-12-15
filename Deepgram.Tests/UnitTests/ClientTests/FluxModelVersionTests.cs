@@ -136,6 +136,28 @@ public class FluxModelVersionTests
         received[1].ModelInfo.Should().BeNull();
     }
 
+    [Test]
+    public void TurnInfoResponse_Should_Parse_Per_Word_Language_When_Present()
+    {
+        var json = $"{{\"type\":\"TurnInfo\",\"request_id\":\"{RequestId}\",\"sequence_id\":14," +
+                   "\"event\":\"EndOfTurn\",\"turn_index\":1,\"audio_window_start\":1.3,\"audio_window_end\":3.4," +
+                   "\"transcript\":\"mi bank\",\"words\":[" +
+                   "{\"word\":\"mi\",\"confidence\":0.96,\"start\":2.1,\"end\":2.26,\"language\":\"es\"}," +
+                   "{\"word\":\"bank\",\"confidence\":0.95,\"start\":2.34,\"end\":2.58,\"language\":\"en\"}," +
+                   "{\"word\":\"ok\",\"confidence\":0.9}]," +
+                   "\"end_of_turn_confidence\":0.9}";
+
+        var response = JsonSerializer.Deserialize<TurnInfoResponse>(json);
+
+        response.Should().NotBeNull();
+        response!.Words.Should().HaveCount(3);
+        response.Words![0].Language.Should().Be("es");
+        response.Words[1].Language.Should().Be("en");
+        response.Words[2].Language.Should().BeNull();
+        response.Words[2].ToString().Should().NotContain("language",
+            "an absent per-word language must stay absent when the word is serialized again");
+    }
+
     private static string Compact(byte[] json)
     {
         using var doc = JsonDocument.Parse(json);

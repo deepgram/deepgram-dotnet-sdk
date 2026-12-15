@@ -288,6 +288,12 @@
       "type": "Deepgram.Models.Flux.WebSocket.FluxModelInfo",
       "property": "Name",
       "wireName": "name"
+    },
+    {
+      "type": "Deepgram.Models.Flux.WebSocket.Word",
+      "property": "Language",
+      "wireName": "language",
+      "note": "From deepgram-docs PR #1452 (TurnInfo words[].language), which is not in specSnapshot yet."
     }
   ]
 }

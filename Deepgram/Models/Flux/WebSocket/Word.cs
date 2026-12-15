@@ -40,6 +40,14 @@ public record Word
     public double? End { get; set; }
 
     /// <summary>
+    /// The language code attributed to this word, such as <c>es</c>. Only present when
+    /// <c>flux-general-multi-v1.5</c> serves the stream; null otherwise.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [JsonPropertyName("language")]
+    public string? Language { get; set; }
+
+    /// <summary>
     /// Override ToString method to serialize the object
     /// </summary>
     public override string ToString()
