@@ -17,6 +17,11 @@ public abstract class AbstractWebSocketClient : IDisposable
     #region Fields
     protected readonly IDeepgramClientOptions _deepgramClientOptions;
 
+    /// <summary>
+    /// The SDK-created socket. It stays null for the whole connection when
+    /// <see cref="DeepgramWsClientOptions.WebSocketFactory"/> is set, because the factory's socket is
+    /// not a <see cref="ClientWebSocket"/>. Use <c>State()</c> or <c>IsConnected()</c> to read the connection.
+    /// </summary>
     protected ClientWebSocket? _clientWebSocket;
     protected CancellationTokenSource? _cancellationTokenSource;
 
@@ -147,37 +152,51 @@ public abstract class AbstractWebSocketClient : IDisposable
         // once its request headers are set. SetRequestHeader throws ArgumentException for an
         // invalid header name or value; publishing first left that half-built socket assigned,
         // so every later Connect() hit the guard above and returned true without connecting.
-        var socket = new ClientWebSocket();
+        // With a WebSocketFactory option, the factory makes and connects the real socket, and this
+        // connection's socket is a stand-in until it returns. Otherwise the SDK's own ClientWebSocket
+        // is used, exactly as before.
+        var webSocketFactory = (_deepgramClientOptions as DeepgramWsClientOptions)?.WebSocketFactory;
+        ClientWebSocket? clientSocket = webSocketFactory == null ? new ClientWebSocket() : null;
+        DeferredWebSocket? deferredSocket = webSocketFactory != null ? new DeferredWebSocket() : null;
+        WebSocket socket = clientSocket != null ? clientSocket : deferredSocket!;
+        Dictionary<string, string>? factoryHeaders = null;
         try
         {
-            DeepgramWebSocketException.EnableHttpResponseDetails(socket);
-
-            // set headers
-            SetAuthenticationHeader(socket, _deepgramClientOptions);
-            if (_deepgramClientOptions.Headers is not null)
+            if (clientSocket != null)
             {
-                foreach (var header in _deepgramClientOptions.Headers)
-                {
-                    // header names only: values may be credentials and are never logged
+                DeepgramWebSocketException.EnableHttpResponseDetails(clientSocket);
 
-                    Log.Debug("Connect", $"Add Header {header.Key}");
-                    socket.Options.SetRequestHeader(header.Key, header.Value);
+                // set headers
+                SetAuthenticationHeader(clientSocket, _deepgramClientOptions);
+                if (_deepgramClientOptions.Headers is not null)
+                {
+                    foreach (var header in _deepgramClientOptions.Headers)
+                    {
+                        // header names only: values may be credentials and are never logged
+
+                        Log.Debug("Connect", $"Add Header {header.Key}");
+                        clientSocket.Options.SetRequestHeader(header.Key, header.Value);
+                    }
+                }
+                if (headers is not null)
+                {
+                    foreach (var header in headers)
+                    {
+                        // header names only: values may be credentials and are never logged
+
+                        Log.Debug("Connect", $"Add Header {header.Key}");
+                        clientSocket.Options.SetRequestHeader(header.Key, header.Value);
+                    }
+                }
+
+                if (_deepgramClientOptions is DeepgramWsClientOptions { ConfigureClientWebSocket: { } configureClientWebSocket })
+                {
+                    configureClientWebSocket(clientSocket.Options);
                 }
             }
-            if (headers is not null)
+            else
             {
-                foreach (var header in headers)
-                {
-                    // header names only: values may be credentials and are never logged
-
-                    Log.Debug("Connect", $"Add Header {header.Key}");
-                    socket.Options.SetRequestHeader(header.Key, header.Value);
-                }
-            }
-
-            if (_deepgramClientOptions is DeepgramWsClientOptions { ConfigureClientWebSocket: { } configureClientWebSocket })
-            {
-                configureClientWebSocket(socket.Options);
+                factoryHeaders = BuildFactoryHeaders(headers);
             }
         }
         catch (Exception ex)
@@ -229,7 +248,8 @@ public abstract class AbstractWebSocketClient : IDisposable
                 }
                 if (!disposed && existing == null)
                 {
-                    _clientWebSocket = socket;
+                    // Only the SDK's own socket is published here; a factory's socket is not a ClientWebSocket.
+                    _clientWebSocket = clientSocket;
                     _cancellationTokenSource = owned.TokenSource;
                     _connectionId = owned.ConnectionId;
                     Volatile.Write(ref _connection, owned);
@@ -337,7 +357,14 @@ public abstract class AbstractWebSocketClient : IDisposable
 
                 Log.Debug("Connect", "Connecting to Deepgram API...");
             }
-            await socket.ConnectAsync(myUri, connectToken).ConfigureAwait(false);
+            if (clientSocket != null)
+            {
+                await clientSocket.ConnectAsync(myUri, connectToken).ConfigureAwait(false);
+            }
+            else
+            {
+                await deferredSocket!.ConnectAsync(webSocketFactory!, myUri, factoryHeaders!, connectToken).ConfigureAwait(false);
+            }
 
             if (owned.IsReleased)
             {
@@ -517,7 +544,7 @@ public abstract class AbstractWebSocketClient : IDisposable
         catch (WebSocketException ex) when (_deepgramClientOptions is DeepgramWsClientOptions { ThrowDeepgramWebSocketExceptions: true } && !inPreOpenHook)
         {
             // Read the handshake's status code before the release disposes the socket.
-            var httpStatusCode = DeepgramWebSocketException.GetHttpStatusCode(socket);
+            var httpStatusCode = clientSocket != null ? DeepgramWebSocketException.GetHttpStatusCode(clientSocket) : null;
             await ReleaseFailedConnect(owned, connectToken).ConfigureAwait(false);
             Log.Error("Connect", $"{ex.GetType()} thrown {ex.Message}");
             Log.Verbose("Connect", $"Exception: {ex}");
@@ -896,7 +923,7 @@ public abstract class AbstractWebSocketClient : IDisposable
         // waiting Connect() never runs inline on the opening thread before Open is delivered.
         private readonly TaskCompletionSource<bool> _ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        internal ConnectionState(ClientWebSocket socket, CancellationTokenSource tokenSource, string connectionId)
+        internal ConnectionState(WebSocket socket, CancellationTokenSource tokenSource, string connectionId)
         {
             Socket = socket;
             TokenSource = tokenSource;
@@ -904,7 +931,7 @@ public abstract class AbstractWebSocketClient : IDisposable
             ConnectionId = connectionId;
         }
 
-        internal ClientWebSocket Socket { get; }
+        internal WebSocket Socket { get; }
 
         internal CancellationTokenSource TokenSource { get; }
 
@@ -2074,8 +2101,9 @@ public abstract class AbstractWebSocketClient : IDisposable
     /// <returns>Returns the connection state of the WebSocket</returns>
     public WebSocketState State()
     {
-        // Read the field once: a concurrent release can clear it between reads.
-        var socket = _clientWebSocket;
+        // Read the connection once: a concurrent release can clear it between reads. It is the
+        // connection, not _clientWebSocket, that holds the socket of a WebSocketFactory.
+        var socket = Volatile.Read(ref _connection)?.Socket;
         if (socket == null)
         {
             return WebSocketState.None;
@@ -2094,8 +2122,8 @@ public abstract class AbstractWebSocketClient : IDisposable
     /// <returns>Returns true if the WebSocket is connected</returns>
     public bool IsConnected()
     {
-        // Read the field once: a concurrent release can clear it between reads.
-        var socket = _clientWebSocket;
+        // Read the connection once: a concurrent release can clear it between reads.
+        var socket = Volatile.Read(ref _connection)?.Socket;
         if (socket == null)
         {
             return false;
@@ -2141,21 +2169,66 @@ public abstract class AbstractWebSocketClient : IDisposable
     /// <param name="options">Client options containing credentials</param>
     private void SetAuthenticationHeader(ClientWebSocket webSocket, IDeepgramClientOptions options)
     {
+        var authorization = GetAuthorizationHeaderValue(options);
+        if (authorization != null)
+        {
+            webSocket.Options.SetRequestHeader("Authorization", authorization);
+        }
+    }
+
+    /// <summary>
+    /// The <c>Authorization</c> header value for the credentials in the options, or null when there are none.
+    /// Priority: AccessToken (Bearer) > ApiKey (Token).
+    /// </summary>
+    private string? GetAuthorizationHeaderValue(IDeepgramClientOptions options)
+    {
         if (!string.IsNullOrWhiteSpace(options.AccessToken))
         {
             // Use Bearer token authentication (highest priority)
-            webSocket.Options.SetRequestHeader("Authorization", $"Bearer {options.AccessToken}");
+            return $"Bearer {options.AccessToken}";
         }
-        else if (!string.IsNullOrWhiteSpace(options.ApiKey))
+
+        if (!string.IsNullOrWhiteSpace(options.ApiKey))
         {
             // Use API key authentication (fallback)
-            webSocket.Options.SetRequestHeader("Authorization", $"token {options.ApiKey}");
+            return $"token {options.ApiKey}";
         }
-        else
+
+        // No authentication credentials available
+        Log.Warning("SetAuthenticationHeader", "No authentication credentials provided. WebSocket connection may fail.");
+        return null;
+    }
+
+    /// <summary>
+    /// The request headers handed to a <see cref="DeepgramWebSocketFactory"/>, in the order the default socket
+    /// applies them: authentication, then the options' headers, then the client's own. A later header with the same
+    /// name replaces an earlier one.
+    /// </summary>
+    private Dictionary<string, string> BuildFactoryHeaders(Dictionary<string, string>? clientHeaders)
+    {
+        var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var authorization = GetAuthorizationHeaderValue(_deepgramClientOptions);
+        if (authorization != null)
         {
-            // No authentication credentials available
-            Log.Warning("SetAuthenticationHeader", "No authentication credentials provided. WebSocket connection may fail.");
+            result["Authorization"] = authorization;
         }
+
+        foreach (var source in new[] { _deepgramClientOptions.Headers, clientHeaders })
+        {
+            if (source is null)
+            {
+                continue;
+            }
+
+            foreach (var header in source)
+            {
+                // header names only: values may be credentials and are never logged
+                Log.Debug("Connect", $"Add Header {header.Key}");
+                result[header.Key] = header.Value;
+            }
+        }
+
+        return result;
     }
     #endregion
 
