@@ -32,7 +32,20 @@ public class AgentUpdateThinkSchema
     [JsonPropertyName("think")]
     public object? Think { get; set; }
 
-    public override string ToString() => JsonSerializer.Serialize(this, JsonSerializeOptions.DefaultOptions);
+    public override string ToString()
+    {
+        // Think.ThinkProviders serializes as {"think":[...]}. UpdateThink takes the list directly as
+        // its think payload, the same as UpdateSpeak and the Settings message.
+        if (Think is Think { ThinkProviders: not null } think)
+        {
+            return think.ThinkProviders.Count > 0
+                ? JsonSerializer.Serialize(new { type = Type, think = think.ThinkProviders }, JsonSerializeOptions.DefaultOptions)
+                // An empty list counts as not set: send the single think object without the empty list.
+                : JsonSerializer.Serialize(new { type = Type, think = think with { ThinkProviders = null } }, JsonSerializeOptions.DefaultOptions);
+        }
+
+        return JsonSerializer.Serialize(this, JsonSerializeOptions.DefaultOptions);
+    }
 }
 
 /// <summary>
@@ -69,7 +82,10 @@ public class AgentUpdateSpeakSchema
         // directly as its speak payload, and so does the Settings message (see the Agent client).
         if (Speak is Speak { SpeakProviders: not null } speak)
         {
-            return JsonSerializer.Serialize(new { type = Type, speak = speak.SpeakProviders }, JsonSerializeOptions.DefaultOptions);
+            return speak.SpeakProviders.Count > 0
+                ? JsonSerializer.Serialize(new { type = Type, speak = speak.SpeakProviders }, JsonSerializeOptions.DefaultOptions)
+                // An empty list counts as not set: send the single speak object without the empty list.
+                : JsonSerializer.Serialize(new { type = Type, speak = speak with { SpeakProviders = null } }, JsonSerializeOptions.DefaultOptions);
         }
 
         return JsonSerializer.Serialize(this, JsonSerializeOptions.DefaultOptions);

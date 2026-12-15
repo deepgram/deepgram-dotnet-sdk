@@ -60,7 +60,7 @@ public static class AgentWebSocketClientExtensions
         {
             case AgentUpdateListenSchema updateListen when updateListen.Listen is null || !HasListenProvider(updateListen.Listen):
                 throw new ArgumentException("UpdateListen requires Listen with a valid provider.", nameof(message));
-            case AgentUpdateThinkSchema updateThink when updateThink.Think is null || !HasProviderTypeAndModel(updateThink.Think):
+            case AgentUpdateThinkSchema updateThink when updateThink.Think is null || !HasThinkProviderTypeAndModel(updateThink.Think):
                 throw new ArgumentException("UpdateThink requires Think with provider type and model.", nameof(message));
             case AgentUpdateThinkLiveSchema updateThinkLive when updateThinkLive.ThinkLive?.Provider is null:
                 throw new ArgumentException("UpdateThink_Live requires ThinkLive with a provider.", nameof(message));
@@ -95,12 +95,26 @@ public static class AgentWebSocketClientExtensions
 
     private static bool HasSpeakProviderType(object configuration)
     {
-        if (configuration is Speak { SpeakProviders: not null } speak)
+        // An empty list counts as not set, as it does in the Settings message.
+        if (configuration is Speak { SpeakProviders: { Count: > 0 } } speak)
         {
-            return speak.SpeakProviders.Count > 0 && speak.SpeakProviders.All(HasProviderType);
+            return speak.SpeakProviders.All(HasProviderType);
         }
 
         return HasProviderType(configuration);
+    }
+
+    private static bool HasThinkProviderTypeAndModel(object configuration)
+    {
+        // A Think built from ThinkProviders carries its providers in the list, and its own Provider
+        // stays the empty default, so each list item is checked and not the outer object.
+        // An empty list counts as not set, as it does in the Settings message.
+        if (configuration is Think { ThinkProviders: { Count: > 0 } } think)
+        {
+            return think.ThinkProviders.All(HasProviderTypeAndModel);
+        }
+
+        return HasProviderTypeAndModel(configuration);
     }
 
     private static bool HasProviderType(object configuration)

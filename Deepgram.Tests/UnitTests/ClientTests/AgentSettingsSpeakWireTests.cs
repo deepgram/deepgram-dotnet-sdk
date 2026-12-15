@@ -129,6 +129,52 @@ public class AgentSettingsSpeakWireTests
     }
 
     [Test]
+    public async Task An_Empty_SpeakProviders_List_Should_Fall_Back_To_The_Single_Provider_On_Update()
+    {
+        using var server = new LoopbackWebSocketServer(async connection =>
+        {
+            await connection.ReadFrameAsync();
+        });
+        var options = new DeepgramWsClientOptions(baseAddress: server.Endpoint, onPrem: true);
+        var client = ClientFactory.CreateAgentWebSocketClient(options: options);
+
+        try
+        {
+            (await client.Connect(new SettingsSchema())).Should().BeTrue();
+            await client.SendUpdateSpeak(new AgentUpdateSpeakSchema
+            {
+                Speak = new Speak
+                {
+                    Provider = new DeepgramSpeakProvider { Model = "aura-2-thalia-en" },
+                    SpeakProviders = new List<SpeakProviderConfig>(),
+                },
+            });
+
+            var deadline = DateTime.UtcNow.AddSeconds(5);
+            while (server.DataFrames.Count < 2 && DateTime.UtcNow < deadline)
+            {
+                await Task.Delay(10);
+            }
+
+            var frame = server.DataFrames.Where(f => f.IsText && f.Text.Contains("\"UpdateSpeak\"")).FirstOrDefault();
+            frame.Should().NotBeNull("the client sends UpdateSpeak");
+            using var document = JsonDocument.Parse(frame!.Text);
+            var speak = document.RootElement.GetProperty("speak");
+
+            using (new AssertionScope())
+            {
+                speak.ValueKind.Should().Be(JsonValueKind.Object);
+                speak.GetProperty("provider").GetProperty("model").GetString().Should().Be("aura-2-thalia-en");
+                speak.TryGetProperty("speak", out _).Should().BeFalse("the empty list is not sent");
+            }
+        }
+        finally
+        {
+            await client.Stop();
+        }
+    }
+
+    [Test]
     public async Task SpeakProviders_Should_Take_Precedence_Over_A_Single_Provider()
     {
         var speak = await SendSettings(new Speak
