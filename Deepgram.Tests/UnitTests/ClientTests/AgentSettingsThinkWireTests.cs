@@ -212,10 +212,45 @@ public class AgentSettingsThinkWireTests
         }
     }
 
-    [Test]
-    public void UpdateThink_Should_Send_ThinkProviders_As_The_Think_Array()
+    /// <summary>
+    /// Sends <paramref name="schema"/> through the public <c>SendUpdateThink</c> (so validation runs) and returns the
+    /// <c>UpdateThink</c> frame the server received.
+    /// </summary>
+    private static async Task<JsonElement> SendUpdateThink(AgentUpdateThinkSchema schema)
     {
-        var schema = new AgentUpdateThinkSchema
+        using var server = new LoopbackWebSocketServer(async connection =>
+        {
+            await connection.ReadFrameAsync();
+        });
+        var options = new DeepgramWsClientOptions(baseAddress: server.Endpoint, onPrem: true);
+        var client = ClientFactory.CreateAgentWebSocketClient(options: options);
+
+        try
+        {
+            (await client.Connect(new SettingsSchema())).Should().BeTrue();
+            await client.SendUpdateThink(schema);
+
+            var deadline = DateTime.UtcNow.AddSeconds(5);
+            while (server.DataFrames.Count < 2 && DateTime.UtcNow < deadline)
+            {
+                await Task.Delay(10);
+            }
+
+            var frame = server.DataFrames.Where(f => f.IsText && f.Text.Contains("\"UpdateThink\"")).FirstOrDefault();
+            frame.Should().NotBeNull("the client sends UpdateThink");
+            using var document = JsonDocument.Parse(frame!.Text);
+            return document.RootElement.Clone();
+        }
+        finally
+        {
+            await client.Stop();
+        }
+    }
+
+    [Test]
+    public async Task SendUpdateThink_Should_Send_ThinkProviders_As_The_Think_Array()
+    {
+        var root = await SendUpdateThink(new AgentUpdateThinkSchema
         {
             Think = new Think
             {
@@ -225,10 +260,7 @@ public class AgentSettingsThinkWireTests
                     new() { Provider = new OpenAiThinkProvider { Model = "gpt-4o-mini" } },
                 },
             },
-        };
-
-        using var document = JsonDocument.Parse(schema.ToString());
-        var root = document.RootElement;
+        });
 
         using (new AssertionScope())
         {
@@ -236,6 +268,55 @@ public class AgentSettingsThinkWireTests
             root.GetProperty("think").ValueKind.Should().Be(JsonValueKind.Array);
             root.GetProperty("think").GetArrayLength().Should().Be(2);
             root.GetProperty("think")[1].GetProperty("provider").GetProperty("model").GetString().Should().Be("gpt-4o-mini");
+        }
+    }
+
+    [Test]
+    public async Task SendUpdateThink_Should_Reject_A_ThinkProviders_Item_Without_A_Model()
+    {
+        var client = ClientFactory.CreateAgentWebSocketClient(options: new DeepgramWsClientOptions(onPrem: true));
+        var schema = new AgentUpdateThinkSchema
+        {
+            Think = new Think
+            {
+                ThinkProviders = new List<ThinkProviderConfig>
+                {
+                    new() { Provider = new DeepgramThinkProvider { Model = "phonellm-mini-alpha-2-fp8" } },
+                    new() { Provider = new OpenAiThinkProvider() },
+                },
+            },
+        };
+
+        await client.Invoking(c => c.SendUpdateThink(schema)).Should().ThrowAsync<ArgumentException>();
+    }
+
+    [Test]
+    public async Task SendUpdateThink_Should_Reject_An_Empty_ThinkProviders_List_With_No_Single_Provider()
+    {
+        var client = ClientFactory.CreateAgentWebSocketClient(options: new DeepgramWsClientOptions(onPrem: true));
+        var schema = new AgentUpdateThinkSchema { Think = new Think { ThinkProviders = new List<ThinkProviderConfig>() } };
+
+        await client.Invoking(c => c.SendUpdateThink(schema)).Should().ThrowAsync<ArgumentException>();
+    }
+
+    [Test]
+    public async Task An_Empty_ThinkProviders_List_Should_Fall_Back_To_The_Single_Provider_On_Update()
+    {
+        var root = await SendUpdateThink(new AgentUpdateThinkSchema
+        {
+            Think = new Think
+            {
+                Provider = new DeepgramThinkProvider { Model = "phonellm-mini-alpha-2-fp8" },
+                ThinkProviders = new List<ThinkProviderConfig>(),
+            },
+        });
+
+        using (new AssertionScope())
+        {
+            var think = root.GetProperty("think");
+            think.ValueKind.Should().Be(JsonValueKind.Object);
+            think.GetProperty("provider").GetProperty("model").GetString().Should().Be("phonellm-mini-alpha-2-fp8");
+            think.TryGetProperty("think", out _).Should().BeFalse("the empty list is not sent");
         }
     }
 }
