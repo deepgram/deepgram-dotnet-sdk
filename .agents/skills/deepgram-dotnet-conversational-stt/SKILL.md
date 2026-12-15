@@ -82,7 +82,7 @@ Library.Terminate();
   - `Encoding` and `SampleRate` are needed for raw audio; omit them for containerized audio.
   - `EotThreshold`, `EagerEotThreshold`, and `EotTimeoutMs` tune turn detection. Setting `EagerEotThreshold` enables `EagerEndOfTurn` and `TurnResumed` events.
   - `Keyterm` boosts terms. `LanguageHint` takes BCP-47 codes and applies to `flux-general-multi` and its versioned names.
-  - `Numerals`, `Redact` (Flux STT supports `numbers` only), `RedactUsage`, `ProfanityFilter`, `MipOptOut`, and `Tag` are also available.
+  - `Numerals`, `Redact` (Flux STT supports `numbers` and `aggressive_numbers`), `RedactUsage`, `ProfanityFilter`, `MipOptOut`, and `Tag` are also available.
 - `ConfigureSchema`: send with `SendConfigure()` to change `Thresholds` (`ConfigureThresholds`), `Keyterms`, `LanguageHints`, `Numerals`, or `RedactUsage` mid-session. The server answers with `ConfigureSuccessResponse` (the active values) or `ConfigureFailureResponse`.
 - Events to subscribe to before `Connect`: `OpenResponse`, `ConnectedResponse`, `TurnInfoResponse`, `ConfigureSuccessResponse`, `ConfigureFailureResponse`, `ErrorResponse`, `CloseResponse`, `UnhandledResponse`.
 - `WarningResponse` (non-fatal; for example `FluxWarningCodes.ForceEndTurnNoActiveTurn`) can be subscribed on the concrete `FluxWebSocketClient` or on `IFluxWarningClient` from `ClientFactory.CreateFluxWarningClient()`. Without a subscriber, warnings arrive as `UnhandledResponse`.
