@@ -1,4 +1,4 @@
-// Copyright 2026 Deepgram .NET SDK contributors. All Rights Reserved.
+﻿// Copyright 2026 Deepgram .NET SDK contributors. All Rights Reserved.
 // Use of this source code is governed by a MIT license that can be found in the LICENSE file.
 // SPDX-License-Identifier: MIT
 
@@ -8,7 +8,6 @@ using System.Text;
 using Deepgram.Models.Authenticate.v1;
 using Deepgram.Models.Flux.WebSocket;
 using Deepgram.Models.Speak.v1.REST;
-using Deepgram.Tests.Fakes;
 using AgentModels = Deepgram.Models.Agent.v2.WebSocket;
 
 namespace Deepgram.Tests.UnitTests.ClientTests;
@@ -58,6 +57,30 @@ public class LocalRuntimeCompatibilityTests
         }
     }
 
+    /// <summary>
+    /// A started listener on a free loopback port. Probing for the port and binding it are separate
+    /// steps, so another process can take it in between; retry rather than fail the run on that race.
+    /// </summary>
+    private static HttpListener StartLocalHttpListener(out int port)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            var candidate = FreePort();
+            var listener = new HttpListener();
+            listener.Prefixes.Add($"http://127.0.0.1:{candidate}/");
+            try
+            {
+                listener.Start();
+                port = candidate;
+                return listener;
+            }
+            catch (HttpListenerException) when (attempt < 5)
+            {
+                listener.Close();
+            }
+        }
+    }
+
     private static async Task WaitUntilAsync(Func<bool> condition, string because)
     {
         var deadline = DateTime.UtcNow.AddSeconds(10);
@@ -68,15 +91,28 @@ public class LocalRuntimeCompatibilityTests
         condition().Should().BeTrue(because);
     }
 
+    /// <summary>
+    /// Awaits a task that has no timeout of its own, so a client that never arrives fails the test
+    /// with <paramref name="because"/> instead of hanging until the CI job times out.
+    /// </summary>
+    private static async Task<T> WithTimeoutAsync<T>(Task<T> task, string because, int seconds = 10)
+    {
+        (await Task.WhenAny(task, Task.Delay(TimeSpan.FromSeconds(seconds)))).Should().BeSameAs(task, because);
+        return await task;
+    }
+
+    private static async Task WithTimeoutAsync(Task task, string because, int seconds = 10)
+    {
+        (await Task.WhenAny(task, Task.Delay(TimeSpan.FromSeconds(seconds)))).Should().BeSameAs(task, because);
+        await task;
+    }
+
     // ---- /v1/speak over plain HTTP ----
 
     [Test]
     public async Task Speak_Rest_Should_Reach_A_Local_Http_Server_Without_A_Key_Or_Metadata_Headers()
     {
-        var port = FreePort();
-        using var listener = new HttpListener();
-        listener.Prefixes.Add($"http://127.0.0.1:{port}/");
-        listener.Start();
+        using var listener = StartLocalHttpListener(out var port);
 
         var audio = new byte[] { 0x52, 0x49, 0x46, 0x46, 1, 2, 3, 4 };
         string? path = null;
@@ -104,10 +140,13 @@ public class LocalRuntimeCompatibilityTests
         var client = ClientFactory.CreateSpeakRESTClient(options: options);
 
         var result = await client.ToStream(new TextSource("Ready."), new SpeakSchema { Model = "aura-2-thalia-en", Encoding = "linear16", SampleRate = "16000", Container = "none" });
-        await served;
+        await WithTimeoutAsync(served, "the local server receives the request and answers it");
 
         using var received = new MemoryStream();
-        await result.Stream!.CopyToAsync(received);
+        using (var returned = result.Stream!)
+        {
+            await returned.CopyToAsync(received);
+        }
 
         using (new AssertionScope())
         {
@@ -116,7 +155,20 @@ public class LocalRuntimeCompatibilityTests
             authorization.Should().BeNull("no credential was given, so no Authorization header is sent");
             body.Should().Contain("Ready.");
             received.ToArray().Should().Equal(audio);
+
+            // These four are carried only by Deepgram's own dg-* / x-dg-* response headers, which a
+            // local server does not send, so the metadata pass leaves them unset instead of throwing.
             result.Characters.Should().BeNull("a local server sends no dg-char-count header");
+            result.RequestId.Should().BeNull("a local server sends no dg-request-id header");
+            result.ModelName.Should().BeNull("a local server sends no dg-model-name header");
+            result.ModelUUID.Should().BeNull("a local server sends no dg-model-uuid header");
+
+            // Content-Type is read from the real header rather than a dg- prefixed one, so it still
+            // arrives: the metadata pass ran and simply found nothing of Deepgram's own.
+            // SyncResponse.TransferEncoding and .Date are deliberately not asserted here. The key
+            // match in AbstractRestClient falls through to plain header names, so both are filled
+            // from the ordinary Transfer-Encoding and Date headers that any HTTP server sends.
+            result.ContentType.Should().Be("audio/wav");
         }
     }
 
@@ -142,7 +194,7 @@ public class LocalRuntimeCompatibilityTests
         try
         {
             (await client.Connect(schema, addons: addons)).Should().BeTrue();
-            var connection = await server.WaitForConnectionAsync(1);
+            var connection = await WithTimeoutAsync(server.WaitForConnectionAsync(1), "the client reaches the loopback server");
 
             // What the local runtime sends: Connected, a Warning, a TurnInfo, and a frame type the SDK does not model.
             await connection.SendTextAsync("""{"type":"Connected","request_id":"r1","sequence_id":0}""");
@@ -162,6 +214,14 @@ public class LocalRuntimeCompatibilityTests
                 connection.Request.Should().Contain("finish_tail_ms=600");
                 connection.Request.ToLowerInvariant().Should().NotContain("authorization:", "no credential was given");
                 Volatile.Read(ref errors).Should().Be(0);
+
+                lock (unhandled)
+                {
+                    unhandled.Should().ContainSingle(raw => raw.Contains("\"type\":\"Warning\""),
+                        "Warning has no subscriber here, so it arrives as Unhandled rather than being dropped");
+                    unhandled.Should().ContainSingle(raw => raw.Contains("SomeLocalOnlyFrame"),
+                        "the SDK has no type for this frame, so it arrives as Unhandled");
+                }
             }
 
             await client.Stop();
@@ -195,7 +255,7 @@ public class LocalRuntimeCompatibilityTests
         try
         {
             (await client.Connect(new AgentModels.SettingsSchema())).Should().BeTrue();
-            var connection = await server.WaitForConnectionAsync(1);
+            var connection = await WithTimeoutAsync(server.WaitForConnectionAsync(1), "the client reaches the loopback server");
             await Task.Delay(TimeSpan.FromSeconds(6.5));
 
             applied.Task.IsCompleted.Should().BeFalse("the server has not answered yet");
