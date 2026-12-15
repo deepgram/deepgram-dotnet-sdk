@@ -7,20 +7,23 @@ SDK changes do not automatically reach C#. Use this document to keep the public
 ## Baseline
 
 - **API definitions:** `deepgram/deepgram-docs`
-- **Reviewed spec snapshot:** `ecef023aaf811e314e52e3f8cb9c3fc4de4064c8`
-  (`2026-12-08`, the latest commit touching `api/specs` on `deepgram-docs` `origin/main` as of 2026-12-09)
+- **Reviewed spec snapshot:** `08b021b01f78e3bc129527cd1695957e9ec0d39d`
+  (`2026-12-11`, the latest commit touching `api/specs` on `deepgram-docs` `origin/main` as of 2026-12-15)
 - **Previous snapshot:** `229defd4c32f220af07902c24efca5e94b4c47a4`
-  (`2026-11-10`). 14 of the 18 rows below were implemented against it. The other
-  4 were added at `ecef023aa` (the NVIDIA Think provider, dynamic agent message
+  (`2026-11-10`). 14 of the 20 rows below were implemented against it. 4 were
+  added at `ecef023aa` (the NVIDIA Think provider, dynamic agent message
   injection, the `/v1/listen` Configure responses and the Flux STT `Warning`).
+  The other 2 (Voice Agent Settings `agent.speak` and `agent.think` as an array)
+  were already in the spec at `229defd`; the SDK sent the speak array in the wrong
+  place and had no think array, which testing against the live Voice Agent showed.
   The snapshot-to-snapshot diff is recorded under "Spec changes since 229defd".
-- **.NET SDK baseline:** `7.7.0` (tag `4c98eb9`) plus unreleased `main`, verified on 2026-12-09
+- **.NET SDK baseline:** `7.7.0` (tag `4c98eb9`) plus unreleased `main`, verified on 2026-12-15
 - **Contract fixture:** `Deepgram.Tests/Fixtures/ApiParity/current-contract.json` keeps its own
   `specSnapshot` (`229defd`), which no test compares with the snapshot above. It
   records the wire fields of implemented rows, so it only changes when a row does.
 - **Generated SDKs:** reviewed against `229defd` only (Java `0.11.5`,
-  JavaScript `5.20.0`, Python `7.19.0`). They have not been re-reviewed against
-  `ecef023aa`.
+  JavaScript `5.20.0`, Python `7.19.0`). The latest releases are now Java `0.13.0`,
+  JavaScript `5.23.0` and Python `7.23.0`, and they have not been re-reviewed.
 
 `deepgram-docs` can receive content-only changes after this commit. Before
 treating an update as an SDK change, inspect the diff under
@@ -54,16 +57,17 @@ files.
 
 ### Spec changes since `229defd`
 
-`git diff 229defd..ecef023aa -- api/specs` touches only Voice Agent schemas
-(4 commits: #1308, #1414, #1427, #1435). No Listen, Speak or Flux surface
+`git diff 229defd..08b021b0 -- api/specs` touches only Voice Agent schemas
+(5 commits: #1308, #1414, #1427, #1435, #1429). No Listen, Speak or Flux surface
 changed.
 
 | API surface | SDK model or client | Status | Required regression coverage |
 | --- | --- | --- | --- |
 | Think models catalog `nvidia` and `deepgram` variants, discriminated on `provider` (#1427, #1435) | `AgentThinkModelsResponse`, `AgentThinkModel` (`id`, `name`, `provider` as strings) | Supported (untested) | Every variant has the same three fields, so the flat model reads them. Add a fixture case in `AgentCatalogClientTests` with `nvidia` and `deepgram` entries. |
-| Voice Agent Deepgram speak provider, more `flux-*` voices (#1414; `version: v2` and `flux-*` voices already existed at `229defd`) | `DeepgramSpeakProvider` (`Version`, `Model` as strings) | Supported (untested) | Model names are strings, so new voices need no change. Add one serialization case for `version: v2` with a `flux-*` model. |
+| Voice Agent Deepgram speak provider, more `flux-*` voices (#1414; `version: v2` and `flux-*` voices already existed at `229defd`) | `DeepgramSpeakProvider` (`Version`, `Model` as strings) | Supported | Model names are strings, so new voices need no change. `DeepgramSpeakProvider_Should_Serialize_Aura_And_Flux_Variants` serializes `version: v2` with a `flux-*` model. |
 | `think.endpoint` rules (#1308) | `Endpoint` (`URL`, `Headers` nullable) | Supported | Wire shape unchanged. The server now rejects a `deepgram` provider that has an endpoint (`INVALID_SETTINGS`), and `headers` is optional. Document this in the examples, no model change. |
 | `UpdatePrompt` appends to the current system prompt (#1308) | `AgentUpdatePromptSchema` | Supported | Wire shape unchanged. Description-only change. Check README and `docs/codedocs` wording before claiming it replaces the prompt. |
+| Settings `audio.input.encoding` limited to `linear16`, `linear32`, `alaw` and `mulaw` (#1429) | `Input.Encoding` (string, default `linear16`) | Supported | Wire shape unchanged. The spec dropped `flac`, `amr-nb`, `amr-wb`, `opus`, `ogg-opus`, `speex` and `g729`, which the server answers with `UNPARSABLE_CLIENT_MESSAGE`. The SDK sends the string as given, and no SDK doc lists the dropped values. |
 
 The 2026-12-08 full spec audit also checked: `AgentInjectAgentMessageSchema` (the type
 `SendInjectAgentMessage` accepts) already sends `message` and `behavior`; the
@@ -92,8 +96,8 @@ the ordinary test job and fails when a recorded field or its wire name disappear
    streaming schemas.
 3. **Voice Agent Think Live:** add settings, control and event types, function
    filler options, and conversational behavior.
-4. **Spec-change fixtures:** add the catalog and Flux-speak fixture cases
-   from "Spec changes since 229defd".
+4. **Spec-change fixtures:** add the `nvidia` and `deepgram` catalog fixture
+   case from "Spec changes since 229defd".
 
 Each implementation PR must update this matrix from `Pending` to `Supported`
 and link its focused unit tests. Use additive public models and omit unset

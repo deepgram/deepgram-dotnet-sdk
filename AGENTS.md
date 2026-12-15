@@ -85,10 +85,10 @@ Every command in this table was run on 2026-09-13 inside a `mcr.microsoft.com/do
 | --- | --- | --- |
 | Restore | `dotnet restore Deepgram.sln` | First step of every CI job |
 | Build | `dotnet build Deepgram.sln --configuration Release --no-restore` | The CI `build` job. `EnforceCodeStyleInBuild` and `AnalysisLevel` `latest` are on; at `7.1.1` the build emits analyzer warnings and zero errors. Do not add warning suppressions to get a build green |
-| Tests, CI command | `dotnet test Deepgram.sln` | The CI `test` job on every pull request and push to `main` and `release-v*`. At `7.7.0`: 897 tests, 872 pass, 25 skipped without a key, about 1 minute |
+| Tests, CI command | `dotnet test Deepgram.sln` | The CI `test` job on every pull request and push to `main` and `release-v*`. On `main` after `7.7.0` (2026-12-15): 963 tests, 928 pass, 35 skipped without a key, about 1 minute |
 | Tests, one project | `dotnet test Deepgram.Tests/Deepgram.Tests.csproj` | Same tests; `Deepgram.sln` contains no other test project |
 | One test class | `dotnet test Deepgram.Tests/Deepgram.Tests.csproj --filter FullyQualifiedName~FluxSpeakClientTests` | NUnit filter syntax |
-| Live tests | `DEEPGRAM_API_KEY=<key> dotnet test Deepgram.sln --configuration Release --no-restore` | What `tests-daily.yml` runs at 09:00 UTC. The six `Live_*` tests call `Assert.Ignore` when the key is unset; `GlobalTestEnvironment` snapshots the key at startup because `BearerTokenTests` clears it |
+| Live tests | `DEEPGRAM_API_KEY=<key> dotnet test Deepgram.sln --configuration Release --no-restore` | What `tests-daily.yml` runs at 09:00 UTC. The `Live_*` tests call `Assert.Ignore` when the key is unset; `GlobalTestEnvironment` snapshots the key at startup because `BearerTokenTests` clears it |
 | Pre-release pack | `dotnet pack Deepgram.DevBuild.sln --configuration Release --no-restore --output ./dist -p:Version=0.0.0-dev.1` | What `CD-dev.yml` runs; produces `Deepgram.Unstable.SDK.Builds` and `Deepgram.Unstable.Microphone.Builds` |
 | Format | `dotnet format Deepgram/Deepgram.csproj --verify-no-changes` | Not run by CI, and it fails at `7.1.1` on pre-existing `IMPORTS` ordering in about a dozen files. Do not reformat files you are not otherwise changing |
 
