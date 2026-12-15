@@ -16,7 +16,11 @@ namespace Deepgram.Tests.UnitTests.ClientTests;
 [TestFixture]
 public class AgentSettingsThinkWireTests
 {
-    private static async Task<JsonElement> SendSettings(Think think)
+    private static async Task<JsonElement> SendSettings(Think think) =>
+        (await SendAgentSection(think)).GetProperty("think");
+
+    /// <summary>The <c>agent</c> object of the Settings frame the client sends for this think config.</summary>
+    private static async Task<JsonElement> SendAgentSection(Think think)
     {
         using var server = new LoopbackWebSocketServer(async connection =>
         {
@@ -40,7 +44,7 @@ public class AgentSettingsThinkWireTests
             server.DataFrames.TryPeek(out var frame).Should().BeTrue("the client sends Settings on connect");
             using var document = JsonDocument.Parse(frame!.Text);
             document.RootElement.GetProperty("type").GetString().Should().Be("Settings");
-            return document.RootElement.GetProperty("agent").GetProperty("think").Clone();
+            return document.RootElement.GetProperty("agent").Clone();
         }
         finally
         {
@@ -158,6 +162,32 @@ public class AgentSettingsThinkWireTests
             think.ValueKind.Should().Be(JsonValueKind.Object);
             think.GetProperty("provider").GetProperty("model").GetString().Should().Be("gpt-4o-mini");
             think.GetProperty("prompt").GetString().Should().Be("You are helpful");
+            think.TryGetProperty("think", out _).Should().BeFalse();
+        }
+    }
+
+    [Test]
+    public async Task An_Empty_ThinkProviders_List_Should_Not_Send_An_Empty_Array()
+    {
+        var agent = await SendAgentSection(new Think { ThinkProviders = new List<ThinkProviderConfig>() });
+
+        agent.TryGetProperty("think", out _).Should().BeFalse("an empty list is dropped like any other empty section");
+    }
+
+    [Test]
+    public async Task An_Empty_ThinkProviders_List_Should_Fall_Back_To_The_Single_Provider()
+    {
+        var agent = await SendAgentSection(new Think
+        {
+            Provider = new DeepgramThinkProvider { Model = "phonellm-mini-alpha-2-fp8" },
+            ThinkProviders = new List<ThinkProviderConfig>(),
+        });
+
+        using (new AssertionScope())
+        {
+            var think = agent.GetProperty("think");
+            think.ValueKind.Should().Be(JsonValueKind.Object);
+            think.GetProperty("provider").GetProperty("model").GetString().Should().Be("phonellm-mini-alpha-2-fp8");
             think.TryGetProperty("think", out _).Should().BeFalse();
         }
     }
