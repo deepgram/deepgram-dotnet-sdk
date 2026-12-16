@@ -6,6 +6,7 @@ using System.Net;
 using System.Net.Sockets;
 using Deepgram.Clients.Interfaces.v1;
 using Deepgram.Models.Authenticate.v1;
+using Deepgram.Models.Exceptions.v1;
 using Deepgram.Models.Speak.v1.REST;
 
 namespace Deepgram.Tests.UnitTests.ClientTests;
@@ -57,6 +58,22 @@ public class SpeakRestStreamingTests
         (await Task.WhenAny(task, Task.Delay(TimeSpan.FromSeconds(seconds)))).Should().BeSameAs(task, because);
         await task;
     }
+
+    // Answers each request with the next status in the list (200 last), and returns how many requests it served.
+    // Failure statuses carry a body, because the retry layer reads nothing from a response it discards.
+    private static Task<int> ServeStatusesAsync(HttpListener listener, params int[] statuses) => Task.Run(async () =>
+    {
+        foreach (var status in statuses)
+        {
+            var context = await listener.GetContextAsync();
+            context.Response.StatusCode = status;
+            context.Response.ContentType = status == 200 ? "audio/wav" : "application/json";
+            var body = status == 200 ? new byte[] { 1 } : System.Text.Encoding.UTF8.GetBytes("{\"err_code\":\"BUSY\",\"err_msg\":\"try again\"}");
+            await context.Response.OutputStream.WriteAsync(body, 0, body.Length);
+            context.Response.Close();
+        }
+        return statuses.Length;
+    });
 
     // A server that keeps sending only learns the client left when a write fails. The total stays small enough that a
     // client which never closes cannot block the writes, so a leak fails a test instead of hanging it.
@@ -210,9 +227,46 @@ public class SpeakRestStreamingTests
 
         Func<Task> act = () => NewClient(port).ToAudioStream(new TextSource("Ready."), new SpeakSchema());
 
-        var thrown = await act.Should().ThrowAsync<Exception>("the server refused the request");
-        thrown.Which.Message.Should().Contain("model is not installed", "the server's own reason reaches the caller");
+        var thrown = await act.Should().ThrowAsync<DeepgramRESTException>("the server refused the request with a Deepgram error body");
+        thrown.Which.ErrCode.Should().Be("INVALID_MODEL", "the error body was read into the exception, not passed along as raw text");
+        thrown.Which.ErrMsg.Should().Contain("model is not installed", "the server's own reason reaches the caller");
         await WithTimeoutAsync(served, "the server answers");
+    }
+
+    [Test]
+    public async Task ToAudioStream_Should_Retry_A_503_Before_The_Response_Starts()
+    {
+        using var listener = StartListener(out var port);
+        var served = ServeStatusesAsync(listener, 503, 503, 200);
+
+        using var response = await NewClient(port).ToAudioStream(new TextSource("Ready."), new SpeakSchema());
+
+        (await WithTimeoutAsync(served, "the server answers three times", 30)).Should().Be(3, "two 503s are retried and the third attempt succeeds");
+        (await ReadExactlyAsync(response.Stream, 1)).Should().Equal(1);
+    }
+
+    [Test]
+    public async Task ToAudioStream_Should_Retry_A_429_Before_The_Response_Starts_On_Net8_And_Later()
+    {
+        // netstandard2.0 uses a policy that does not retry 429; this project runs on net8.0 only
+        using var listener = StartListener(out var port);
+        var served = ServeStatusesAsync(listener, 429, 200);
+
+        using var response = await NewClient(port).ToAudioStream(new TextSource("Ready."), new SpeakSchema());
+
+        (await WithTimeoutAsync(served, "the server answers twice", 30)).Should().Be(2, "a 429 is retried and the second attempt succeeds");
+    }
+
+    [Test]
+    public async Task ToAudioStream_Should_Not_Retry_A_400()
+    {
+        using var listener = StartListener(out var port);
+        var served = ServeStatusesAsync(listener, 400);
+
+        Func<Task> act = () => NewClient(port).ToAudioStream(new TextSource("Ready."), new SpeakSchema());
+
+        await act.Should().ThrowAsync<DeepgramRESTException>("a client error is final");
+        (await WithTimeoutAsync(served, "the server answers once")).Should().Be(1, "a 400 is not retried");
     }
 
     [Test]

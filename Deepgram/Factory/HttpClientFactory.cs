@@ -46,9 +46,14 @@ internal class HttpClientFactory
 #if NETSTANDARD2_0
             // Microsoft.Extensions.Http.Resilience does not support netstandard2.0, so this target
             // keeps the Polly-based transient-error retry. See #359.
+            // A response that is retried is dropped without being read, and callers that stream a body
+            // (HttpCompletionOption.ResponseHeadersRead) have not buffered it, so it must be disposed here
+            // or its connection stays open until garbage collection.
             services.AddHttpClient(id)
                 .AddTransientHttpErrorPolicy(policyBuilder =>
-                policyBuilder.WaitAndRetryAsync(Backoff.DecorrelatedJitterBackoffV2(TimeSpan.FromSeconds(1), 5)));
+                policyBuilder.WaitAndRetryAsync(
+                    Backoff.DecorrelatedJitterBackoffV2(TimeSpan.FromSeconds(1), 5),
+                    (outcome, _) => outcome.Result?.Dispose()));
 #else
             // Retry transient HTTP errors (5xx, 408, HttpRequestException) with exponential backoff +
             // jitter. This is the Polly v8 equivalent of the previous AddTransientHttpErrorPolicy +
