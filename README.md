@@ -1145,7 +1145,7 @@ Things to know before you choose it over `ToStream`:
 
 - The `Stream` is not seekable and has no `Length`, so you cannot rewind it. Dispose the response when you are done to release the connection.
 - The `CancellationTokenSource` you pass to `ToAudioStream` bounds only the wait for the response to start (30 seconds when you pass none). It does not limit how long the audio takes to arrive. Pass a token to `ReadAsync`, as above, to give up on a stall.
-- A request that gets a 429 or a 5xx status is retried before the response starts, so the first audio can arrive later than a single attempt would take.
+- A request that gets a 5xx or 408 status is retried before the response starts, and so is a 429 on `net8.0` and later (not on `netstandard2.0`). The first audio can arrive later than a single attempt would take.
 - `linear16` with `Container = "none"` is raw samples, so you can hand each read straight to a player.
 - `ToAudioStream` is on its own interface, `ISpeakRESTAudioStreamClient`, which extends `ISpeakRESTClient`. Code that uses `CreateSpeakRESTClient` is unchanged. Flux TTS REST (`CreateFluxSpeakRESTClient`) does not have `ToAudioStream` yet.
 

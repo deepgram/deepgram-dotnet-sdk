@@ -185,8 +185,8 @@ public abstract class AbstractRestClient
     /// <param name="content">Request body</param>
     /// <param name="keys">Names of the response headers to copy into the metadata</param>
     /// <param name="cancellationToken">
-    /// Bounds the wait for the response headers. When null, the default REST timeout bounds that wait. Neither
-    /// limits how long the body takes: pass a token to the read calls for that.
+    /// Bounds the wait for the response headers, and the error body when the status is not a success. When null, the
+    /// default REST timeout bounds that wait. Neither limits how long an audio body takes: pass a token to the read calls for that.
     /// </param>
     /// <returns>The body stream with the response's metadata. Dispose it to release the connection.</returns>
     public virtual async Task<StreamedFileWithMetadata> PostRetrieveStreamAsync<R, S>(string uriSegment, S? parameter, R? content,
@@ -227,7 +227,8 @@ public abstract class AbstractRestClient
 
             if (!response.IsSuccessStatusCode)
             {
-                await ThrowException("PostRetrieveStreamAsync<R, S>", response, await response.Content.ReadAsStringAsync().ConfigureAwait(false)).ConfigureAwait(false);
+                var errorBody = await ReadBodyWithinAsync(response, token).ConfigureAwait(false);
+                await ThrowException("PostRetrieveStreamAsync<R, S>", response, errorBody).ConfigureAwait(false);
             }
 
             var metadata = ReadResponseMetadata(response, keys);
@@ -260,6 +261,29 @@ public abstract class AbstractRestClient
             request?.Dispose();
             response?.Dispose();
         }
+    }
+
+    /// <summary>
+    /// Reads a response body as text, giving up when the token fires so a server that stalls after its headers cannot hang the caller
+    /// </summary>
+    private static async Task<string> ReadBodyWithinAsync(HttpResponseMessage response, CancellationToken token)
+    {
+#if NETSTANDARD2_0
+        // this target has no token overload, so disposing the response is what interrupts the read
+        using (token.Register(() => response.Dispose()))
+        {
+            try
+            {
+                return await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+            }
+            catch (Exception ex) when (token.IsCancellationRequested && !(ex is OperationCanceledException))
+            {
+                throw new OperationCanceledException(token);
+            }
+        }
+#else
+        return await response.Content.ReadAsStringAsync(token).ConfigureAwait(false);
+#endif
     }
 
     /// <summary>

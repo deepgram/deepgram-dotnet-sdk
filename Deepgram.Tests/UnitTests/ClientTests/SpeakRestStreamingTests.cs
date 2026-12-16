@@ -163,6 +163,7 @@ public class SpeakRestStreamingTests
             response.Characters.Should().BeNull("a character count that is not a number is not an error");
             response.RequestId.Should().BeNull();
             response.ModelName.Should().BeNull();
+            response.ContentType.Should().Be("audio/wav");
         }
     }
 
@@ -190,25 +191,64 @@ public class SpeakRestStreamingTests
     public async Task ToAudioStream_Should_Close_The_Connection_When_The_Response_Is_Disposed()
     {
         using var listener = StartListener(out var port);
-        var finish = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var served = Task.Run(async () =>
+        var clientGone = Task.Run(async () =>
         {
             var context = await listener.GetContextAsync();
             context.Response.StatusCode = 200;
             context.Response.SendChunked = true;
-            await context.Response.OutputStream.WriteAsync(new byte[] { 1 });
+            var chunk = new byte[1024];
+            // a server that keeps sending only learns the client left when a write fails; the total stays small enough
+            // that a client which never closes cannot block the writes, so a leak fails the test instead of hanging it
+            for (var i = 0; i < 200; i++)
+            {
+                try
+                {
+                    await context.Response.OutputStream.WriteAsync(chunk, 0, chunk.Length);
+                    await context.Response.OutputStream.FlushAsync();
+                }
+                catch (Exception ex) when (ex is HttpListenerException || ex is IOException || ex is ObjectDisposedException)
+                {
+                    return true;
+                }
+                await Task.Delay(25);
+            }
+            return false;
+        });
+
+        var response = await NewClient(port).ToAudioStream(new TextSource("Ready."), new SpeakSchema());
+        var first = new byte[1];
+        (await response.Stream.ReadAsync(first, 0, 1)).Should().Be(1, "the audio had started before the response was disposed");
+        response.Dispose();
+
+        await WithTimeoutAsync(clientGone, "the server notices the client closed the connection", 15);
+        (await clientGone).Should().BeTrue("disposing the response closes the connection instead of leaving it open");
+    }
+
+    [Test]
+    public async Task ToAudioStream_Should_Give_Up_When_The_Body_Of_A_Failure_Response_Stalls()
+    {
+        using var listener = StartListener(out var port);
+        var finish = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var served = Task.Run(async () =>
+        {
+            var context = await listener.GetContextAsync();
+            context.Response.StatusCode = 400;
+            context.Response.SendChunked = true;
+            await context.Response.OutputStream.WriteAsync(new byte[] { (byte)'{' }, 0, 1);
             await context.Response.OutputStream.FlushAsync();
             await finish.Task;
             try { context.Response.Abort(); } catch (ObjectDisposedException) { }
         });
 
-        var response = await NewClient(port).ToAudioStream(new TextSource("Ready."), new SpeakSchema());
-        var stream = response.Stream;
-        response.Dispose();
+        using var giveUp = new CancellationTokenSource();
+        giveUp.CancelAfter(TimeSpan.FromSeconds(1.5));
+        var call = NewClient(port).ToAudioStream(new TextSource("Ready."), new SpeakSchema(), giveUp);
+
+        (await Task.WhenAny(call, Task.Delay(TimeSpan.FromSeconds(10)))).Should().BeSameAs(call, "a stalled error body must not hang the caller");
+        Func<Task> act = () => call;
+        await act.Should().ThrowAsync<OperationCanceledException>();
         finish.SetResult(true);
         await WithTimeoutAsync(served, "the server finishes");
-
-        stream.CanRead.Should().BeFalse("disposing the response disposes its stream");
     }
 
     [Test]
