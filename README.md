@@ -1119,6 +1119,28 @@ var response = await speakClient.ToFile(
 Console.WriteLine($"Audio saved to: output.wav");
 ```
 
+`ToStream` and `ToFile` return once the whole clip has arrived. To start playing audio while the server is still making it, use `ToAudioStream`. It returns as soon as the response starts, and its `Stream` is the network stream, so each read waits for the next piece of audio.
+
+```csharp
+using var response = await speakClient.ToAudioStream(
+    new Deepgram.Models.Speak.v1.REST.TextSource("Hello world!"),
+    new SpeakSchema() { Model = "aura-2-thalia-en", Encoding = "linear16", SampleRate = "16000", Container = "none" });
+
+var buffer = new byte[16 * 1024];
+int read;
+// Pass a token to ReadAsync to give up if the audio stalls
+using var stalled = new CancellationTokenSource();
+while (true)
+{
+    stalled.CancelAfter(TimeSpan.FromSeconds(10));
+    read = await response.Stream.ReadAsync(buffer, 0, buffer.Length, stalled.Token);
+    if (read == 0) break;
+    // hand buffer[0..read] to your audio player
+}
+```
+
+The `CancellationTokenSource` you pass to `ToAudioStream` bounds the wait for the response to start (30 seconds when you pass none). It does not limit how long the audio takes to arrive. Dispose the response to release the connection.
+
 [See our API reference for more info](https://developers.deepgram.com/reference/text-to-speech-api/speak).
 
 [See the Example for more info](./examples/text-to-speech/rest/).

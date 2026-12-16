@@ -1,0 +1,272 @@
+﻿// Copyright 2026 Deepgram .NET SDK contributors. All Rights Reserved.
+// Use of this source code is governed by a MIT license that can be found in the LICENSE file.
+// SPDX-License-Identifier: MIT
+
+using System.Net;
+using System.Net.Sockets;
+using Deepgram.Clients.Interfaces.v1;
+using Deepgram.Models.Authenticate.v1;
+using Deepgram.Models.Speak.v1.REST;
+
+namespace Deepgram.Tests.UnitTests.ClientTests;
+
+/// <summary>
+/// <c>ToAudioStream</c> hands the audio over as the server sends it. Each test runs against a real
+/// loopback HTTP server, because whether the first bytes arrive before the last are made is a property
+/// of the connection, not of anything a mock handler can show.
+/// </summary>
+[TestFixture]
+public class SpeakRestStreamingTests
+{
+    private static ISpeakRESTClient NewClient(int port) =>
+        ClientFactory.CreateSpeakRESTClient(options: new DeepgramHttpClientOptions(baseAddress: $"http://127.0.0.1:{port}", onPrem: true));
+
+    private static HttpListener StartListener(out int port)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            int candidate;
+            using (var probe = new TcpListener(IPAddress.Loopback, 0))
+            {
+                probe.Start();
+                candidate = ((IPEndPoint)probe.LocalEndpoint).Port;
+            }
+            var listener = new HttpListener();
+            listener.Prefixes.Add($"http://127.0.0.1:{candidate}/");
+            try
+            {
+                listener.Start();
+                port = candidate;
+                return listener;
+            }
+            catch (HttpListenerException) when (attempt < 5)
+            {
+                listener.Close();
+            }
+        }
+    }
+
+    private static async Task<T> WithTimeoutAsync<T>(Task<T> task, string because, int seconds = 10)
+    {
+        (await Task.WhenAny(task, Task.Delay(TimeSpan.FromSeconds(seconds)))).Should().BeSameAs(task, because);
+        return await task;
+    }
+
+    private static async Task WithTimeoutAsync(Task task, string because, int seconds = 10)
+    {
+        (await Task.WhenAny(task, Task.Delay(TimeSpan.FromSeconds(seconds)))).Should().BeSameAs(task, because);
+        await task;
+    }
+
+    private static async Task<byte[]> ReadExactlyAsync(Stream stream, int count)
+    {
+        var buffer = new byte[count];
+        var read = 0;
+        while (read < count)
+        {
+            var n = await stream.ReadAsync(buffer, read, count - read);
+            if (n == 0)
+            {
+                break;
+            }
+            read += n;
+        }
+        return buffer.AsSpan(0, read).ToArray();
+    }
+
+    [Test]
+    public async Task ToAudioStream_Should_Return_Audio_Before_The_Clip_Is_Complete()
+    {
+        using var listener = StartListener(out var port);
+        var finish = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var served = Task.Run(async () =>
+        {
+            var context = await listener.GetContextAsync();
+            context.Response.StatusCode = 200;
+            context.Response.ContentType = "audio/wav";
+            context.Response.SendChunked = true;
+            await context.Response.OutputStream.WriteAsync(new byte[] { 1, 2, 3, 4 });
+            await context.Response.OutputStream.FlushAsync();
+            // The rest of the clip is not made until the test says so.
+            await finish.Task;
+            await context.Response.OutputStream.WriteAsync(new byte[] { 5, 6 });
+            context.Response.Close();
+        });
+
+        using var response = await WithTimeoutAsync(
+            NewClient(port).ToAudioStream(new TextSource("Ready."), new SpeakSchema { Model = "aura-2-thalia-en" }),
+            "the response starts while the server is still making the clip");
+        var first = await WithTimeoutAsync(ReadExactlyAsync(response.Stream, 4), "the first bytes arrive before the clip is finished");
+
+        finish.SetResult(true);
+        var rest = await WithTimeoutAsync(ReadExactlyAsync(response.Stream, 2), "the rest follows once the server sends it");
+        await WithTimeoutAsync(served, "the server finishes");
+
+        using (new AssertionScope())
+        {
+            first.Should().Equal(1, 2, 3, 4);
+            rest.Should().Equal(5, 6);
+            response.Stream.CanSeek.Should().BeFalse("the body is the network stream, not a finished copy of it");
+            response.ContentType.Should().Be("audio/wav");
+        }
+    }
+
+    [Test]
+    public async Task ToAudioStream_Should_Read_The_Metadata_Headers()
+    {
+        using var listener = StartListener(out var port);
+        var served = Task.Run(async () =>
+        {
+            var context = await listener.GetContextAsync();
+            context.Response.StatusCode = 200;
+            context.Response.ContentType = "audio/mpeg";
+            context.Response.Headers["dg-request-id"] = "req-1";
+            context.Response.Headers["dg-model-name"] = "aura-2-thalia-en";
+            context.Response.Headers["dg-model-uuid"] = "uuid-1";
+            context.Response.Headers["dg-char-count"] = "6";
+            await context.Response.OutputStream.WriteAsync(new byte[] { 1 });
+            context.Response.Close();
+        });
+
+        using var response = await NewClient(port).ToAudioStream(new TextSource("Ready."), new SpeakSchema());
+        await WithTimeoutAsync(served, "the server answers");
+
+        using (new AssertionScope())
+        {
+            response.RequestId.Should().Be("req-1");
+            response.ModelName.Should().Be("aura-2-thalia-en");
+            response.ModelUUID.Should().Be("uuid-1");
+            response.Characters.Should().Be(6);
+            response.ContentType.Should().Be("audio/mpeg");
+        }
+    }
+
+    [Test]
+    public async Task ToAudioStream_Should_Leave_Metadata_Null_When_A_Local_Server_Sends_None_Or_Junk()
+    {
+        using var listener = StartListener(out var port);
+        var served = Task.Run(async () =>
+        {
+            var context = await listener.GetContextAsync();
+            context.Response.StatusCode = 200;
+            context.Response.ContentType = "audio/wav";
+            context.Response.Headers["dg-char-count"] = "not-a-number";
+            await context.Response.OutputStream.WriteAsync(new byte[] { 1 });
+            context.Response.Close();
+        });
+
+        using var response = await NewClient(port).ToAudioStream(new TextSource("Ready."), new SpeakSchema());
+        await WithTimeoutAsync(served, "the server answers");
+
+        using (new AssertionScope())
+        {
+            response.Characters.Should().BeNull("a character count that is not a number is not an error");
+            response.RequestId.Should().BeNull();
+            response.ModelName.Should().BeNull();
+        }
+    }
+
+    [Test]
+    public async Task ToAudioStream_Should_Throw_The_Servers_Reason_On_A_Failure_Status()
+    {
+        using var listener = StartListener(out var port);
+        var served = Task.Run(async () =>
+        {
+            var context = await listener.GetContextAsync();
+            context.Response.StatusCode = 400;
+            context.Response.ContentType = "application/json";
+            await context.Response.OutputStream.WriteAsync(System.Text.Encoding.UTF8.GetBytes("{\"err_code\":\"INVALID_MODEL\",\"err_msg\":\"model is not installed\"}"));
+            context.Response.Close();
+        });
+
+        Func<Task> act = () => NewClient(port).ToAudioStream(new TextSource("Ready."), new SpeakSchema());
+
+        var thrown = await act.Should().ThrowAsync<Exception>("the server refused the request");
+        thrown.Which.Message.Should().Contain("model is not installed", "the server's own reason reaches the caller");
+        await WithTimeoutAsync(served, "the server answers");
+    }
+
+    [Test]
+    public async Task ToAudioStream_Should_Close_The_Connection_When_The_Response_Is_Disposed()
+    {
+        using var listener = StartListener(out var port);
+        var finish = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var served = Task.Run(async () =>
+        {
+            var context = await listener.GetContextAsync();
+            context.Response.StatusCode = 200;
+            context.Response.SendChunked = true;
+            await context.Response.OutputStream.WriteAsync(new byte[] { 1 });
+            await context.Response.OutputStream.FlushAsync();
+            await finish.Task;
+            try { context.Response.Abort(); } catch (ObjectDisposedException) { }
+        });
+
+        var response = await NewClient(port).ToAudioStream(new TextSource("Ready."), new SpeakSchema());
+        var stream = response.Stream;
+        response.Dispose();
+        finish.SetResult(true);
+        await WithTimeoutAsync(served, "the server finishes");
+
+        stream.CanRead.Should().BeFalse("disposing the response disposes its stream");
+    }
+
+    [Test]
+    public async Task ToAudioStream_Should_Let_A_Read_Give_Up_When_The_Audio_Stalls()
+    {
+        using var listener = StartListener(out var port);
+        var release = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var served = Task.Run(async () =>
+        {
+            var context = await listener.GetContextAsync();
+            context.Response.StatusCode = 200;
+            context.Response.SendChunked = true;
+            await context.Response.OutputStream.WriteAsync(new byte[] { 1, 2 });
+            await context.Response.OutputStream.FlushAsync();
+            // The server then goes quiet, as a slow model does.
+            await release.Task;
+            try { context.Response.Abort(); } catch (ObjectDisposedException) { }
+        });
+
+        using var response = await NewClient(port).ToAudioStream(new TextSource("Ready."), new SpeakSchema());
+        var first = await WithTimeoutAsync(ReadExactlyAsync(response.Stream, 2), "the first bytes arrive");
+
+        using var stalled = new CancellationTokenSource(TimeSpan.FromMilliseconds(300));
+        Func<Task> act = () => response.Stream.ReadAsync(new byte[16], 0, 16, stalled.Token);
+
+        first.Should().Equal(1, 2);
+        await WithTimeoutAsync(act.Should().ThrowAsync<OperationCanceledException>(), "a read with a token stops waiting for a stalled server");
+        release.SetResult(true);
+        await WithTimeoutAsync(served, "the server finishes");
+    }
+
+    [Test]
+    public async Task ToAudioStream_Should_Stop_Waiting_When_The_Caller_Cancels_Before_The_Response_Starts()
+    {
+        using var listener = StartListener(out var port);
+        var release = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var served = Task.Run(async () =>
+        {
+            var context = await listener.GetContextAsync();
+            await release.Task;
+            try { context.Response.Abort(); } catch (ObjectDisposedException) { }
+        });
+
+        using var cancel = new CancellationTokenSource(TimeSpan.FromMilliseconds(300));
+        Func<Task> act = () => NewClient(port).ToAudioStream(new TextSource("Ready."), new SpeakSchema(), cancel);
+
+        await WithTimeoutAsync(act.Should().ThrowAsync<OperationCanceledException>(), "the caller's token ends the wait");
+        release.SetResult(true);
+        await WithTimeoutAsync(served, "the server finishes");
+    }
+
+    [Test]
+    public void ToAudioStream_Should_Reject_A_Schema_With_A_CallBack()
+    {
+        var client = NewClient(1);
+
+        Func<Task> act = () => client.ToAudioStream(new TextSource("Ready."), new SpeakSchema { CallBack = "https://example.com/hook" });
+
+        act.Should().ThrowAsync<ArgumentException>();
+    }
+}
