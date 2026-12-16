@@ -3,7 +3,7 @@ title: "Getting Started"
 description: "Use the Deepgram .NET SDK to call Deepgram speech, text, management, auth, and agent APIs from .NET applications."
 ---
 
-The Deepgram .NET SDK 7.1.1 gives .NET applications typed clients for Deepgram REST and WebSocket APIs, including Nova speech-to-text, Flux STT, Aura and Flux TTS, text analysis, project management, Voice Agent management, auth, and voice agents.
+The Deepgram .NET SDK 7.8.0 gives .NET applications typed clients for Deepgram REST and WebSocket APIs, including Nova speech-to-text, Flux STT, Aura and Flux TTS, text analysis, project management, Voice Agent management, auth, and voice agents. <!-- x-release-please-version -->
 
 ## The Problem
 
