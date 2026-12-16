@@ -58,6 +58,27 @@ public class SpeakRestStreamingTests
         await task;
     }
 
+    // A server that keeps sending only learns the client left when a write fails. The total stays small enough that a
+    // client which never closes cannot block the writes, so a leak fails a test instead of hanging it.
+    private static async Task<bool> KeepSendingUntilTheClientIsGoneAsync(HttpListenerResponse response)
+    {
+        var chunk = new byte[1024];
+        for (var i = 0; i < 200; i++)
+        {
+            try
+            {
+                await response.OutputStream.WriteAsync(chunk, 0, chunk.Length);
+                await response.OutputStream.FlushAsync();
+            }
+            catch (Exception ex) when (ex is HttpListenerException || ex is IOException || ex is ObjectDisposedException)
+            {
+                return true;
+            }
+            await Task.Delay(25);
+        }
+        return false;
+    }
+
     private static async Task<byte[]> ReadExactlyAsync(Stream stream, int count)
     {
         var buffer = new byte[count];
@@ -120,6 +141,8 @@ public class SpeakRestStreamingTests
             var context = await listener.GetContextAsync();
             context.Response.StatusCode = 200;
             context.Response.ContentType = "audio/mpeg";
+            context.Response.SendChunked = true;
+            context.Response.Headers["Date"] = "Tue, 15 Nov 1994 08:12:31 GMT";
             context.Response.Headers["dg-request-id"] = "req-1";
             context.Response.Headers["dg-model-name"] = "aura-2-thalia-en";
             context.Response.Headers["dg-model-uuid"] = "uuid-1";
@@ -138,6 +161,9 @@ public class SpeakRestStreamingTests
             response.ModelUUID.Should().Be("uuid-1");
             response.Characters.Should().Be(6);
             response.ContentType.Should().Be("audio/mpeg");
+            response.TransferEncoding.Should().Be("chunked");
+            response.Date.Should().NotBeNull();
+            response.Date!.Value.ToUniversalTime().Should().Be(new DateTime(1994, 11, 15, 8, 12, 31, DateTimeKind.Utc));
         }
     }
 
@@ -151,6 +177,7 @@ public class SpeakRestStreamingTests
             context.Response.StatusCode = 200;
             context.Response.ContentType = "audio/wav";
             context.Response.Headers["dg-char-count"] = "not-a-number";
+            context.Response.Headers["Date"] = "not a date";
             await context.Response.OutputStream.WriteAsync(new byte[] { 1 });
             context.Response.Close();
         });
@@ -164,6 +191,7 @@ public class SpeakRestStreamingTests
             response.RequestId.Should().BeNull();
             response.ModelName.Should().BeNull();
             response.ContentType.Should().Be("audio/wav");
+            response.Date.Should().BeNull("a date that does not parse is not an error");
         }
     }
 
@@ -196,23 +224,7 @@ public class SpeakRestStreamingTests
             var context = await listener.GetContextAsync();
             context.Response.StatusCode = 200;
             context.Response.SendChunked = true;
-            var chunk = new byte[1024];
-            // a server that keeps sending only learns the client left when a write fails; the total stays small enough
-            // that a client which never closes cannot block the writes, so a leak fails the test instead of hanging it
-            for (var i = 0; i < 200; i++)
-            {
-                try
-                {
-                    await context.Response.OutputStream.WriteAsync(chunk, 0, chunk.Length);
-                    await context.Response.OutputStream.FlushAsync();
-                }
-                catch (Exception ex) when (ex is HttpListenerException || ex is IOException || ex is ObjectDisposedException)
-                {
-                    return true;
-                }
-                await Task.Delay(25);
-            }
-            return false;
+            return await KeepSendingUntilTheClientIsGoneAsync(context.Response);
         });
 
         var response = await NewClient(port).ToAudioStream(new TextSource("Ready."), new SpeakSchema());
@@ -228,16 +240,16 @@ public class SpeakRestStreamingTests
     public async Task ToAudioStream_Should_Give_Up_When_The_Body_Of_A_Failure_Response_Stalls()
     {
         using var listener = StartListener(out var port);
-        var finish = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var served = Task.Run(async () =>
+        var gaveUp = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var clientGone = Task.Run(async () =>
         {
             var context = await listener.GetContextAsync();
             context.Response.StatusCode = 400;
             context.Response.SendChunked = true;
             await context.Response.OutputStream.WriteAsync(new byte[] { (byte)'{' }, 0, 1);
             await context.Response.OutputStream.FlushAsync();
-            await finish.Task;
-            try { context.Response.Abort(); } catch (ObjectDisposedException) { }
+            await gaveUp.Task;
+            return await KeepSendingUntilTheClientIsGoneAsync(context.Response);
         });
 
         using var giveUp = new CancellationTokenSource();
@@ -247,8 +259,10 @@ public class SpeakRestStreamingTests
         (await Task.WhenAny(call, Task.Delay(TimeSpan.FromSeconds(10)))).Should().BeSameAs(call, "a stalled error body must not hang the caller");
         Func<Task> act = () => call;
         await act.Should().ThrowAsync<OperationCanceledException>();
-        finish.SetResult(true);
-        await WithTimeoutAsync(served, "the server finishes");
+        gaveUp.SetResult(true);
+
+        await WithTimeoutAsync(clientGone, "the server notices the client closed the connection", 15);
+        (await clientGone).Should().BeTrue("giving up on the error body releases the connection");
     }
 
     [Test]
@@ -285,11 +299,13 @@ public class SpeakRestStreamingTests
     {
         using var listener = StartListener(out var port);
         var release = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var served = Task.Run(async () =>
+        var clientGone = Task.Run(async () =>
         {
             var context = await listener.GetContextAsync();
             await release.Task;
-            try { context.Response.Abort(); } catch (ObjectDisposedException) { }
+            context.Response.StatusCode = 200;
+            context.Response.SendChunked = true;
+            return await KeepSendingUntilTheClientIsGoneAsync(context.Response);
         });
 
         using var cancel = new CancellationTokenSource(TimeSpan.FromMilliseconds(300));
@@ -297,7 +313,9 @@ public class SpeakRestStreamingTests
 
         await WithTimeoutAsync(act.Should().ThrowAsync<OperationCanceledException>(), "the caller's token ends the wait");
         release.SetResult(true);
-        await WithTimeoutAsync(served, "the server finishes");
+
+        await WithTimeoutAsync(clientGone, "the server notices the client closed the connection", 15);
+        (await clientGone).Should().BeTrue("cancelling before the response starts releases the connection");
     }
 
     [Test]
@@ -363,7 +381,10 @@ public class SpeakRestStreamingTests
         // code compiled against an earlier release. ToAudioStream lives on a derived interface instead.
         using (new AssertionScope())
         {
-            typeof(ISpeakRESTClient).GetMethod("ToAudioStream").Should().BeNull();
+            typeof(ISpeakRESTClient).GetMembers().Select(m => m.Name).Should().BeEquivalentTo(new[] { "ToStream", "ToFile", "StreamCallBack" },
+                "a new member on the existing interface breaks anyone who implements it");
+            typeof(ISpeakRESTAudioStreamClient).GetMembers().Select(m => m.Name).Should().BeEquivalentTo(new[] { "ToAudioStream" },
+                "only the derived interface's own member; ISpeakRESTClient's members are not redeclared on it");
             typeof(ClientFactory).GetMethod(nameof(ClientFactory.CreateSpeakRESTClient), new[] { typeof(string), typeof(DeepgramHttpClientOptions), typeof(string) })!
                 .ReturnType.Should().Be(typeof(ISpeakRESTClient));
             typeof(ISpeakRESTAudioStreamClient).GetMethod("ToAudioStream").Should().NotBeNull();

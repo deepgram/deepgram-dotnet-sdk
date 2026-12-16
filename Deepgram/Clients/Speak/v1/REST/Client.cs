@@ -135,7 +135,7 @@ public class Client(string? apiKey = null, IDeepgramClientOptions? deepgramClien
         var response = new SpeakStreamResponse(streamed.Content, streamed);
         foreach (var item in streamed.Metadata)
         {
-            switch (item.Key.ToLower())
+            switch (item.Key.ToLowerInvariant())
             {
                 case Constants.ContentType:
                     // the helper reports a missing content type as an empty string

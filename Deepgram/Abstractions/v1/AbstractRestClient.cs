@@ -299,7 +299,7 @@ public abstract class AbstractRestClient
 
         foreach (var header in response.Headers)
         {
-            var key = header.Key.ToLower();
+            var key = header.Key.ToLowerInvariant();
             var value = header.Value.FirstOrDefault() ?? "";
 
             if (key.StartsWith("x-dg-") && keys.Contains(key.Substring(5)))
