@@ -1,6 +1,6 @@
 {
-  "specSnapshot": "5281babfe307b4f0ed655f8460a5a46f1e3ed26b",
-  "specSnapshotNote": "pre-merge, PR #1415; re-pin after merge",
+  "specSnapshot": "229defd4c32f220af07902c24efca5e94b4c47a4",
+  "specSnapshotNote": "Flux STT entries were reviewed against deepgram-docs PR #1415 head 2ccd18ff (api/specs/asyncapi/schemas/schemas.listen.v2.yml only), which is not in specSnapshot yet.",
   "contracts": [
     {
       "type": "Deepgram.Models.Listen.v1.REST.PreRecordedSchema",
@@ -293,7 +293,7 @@
       "type": "Deepgram.Models.Flux.WebSocket.Word",
       "property": "Language",
       "wireName": "language",
-      "note": "From deepgram-docs PR #1452 (TurnInfo words[].language), which is not in specSnapshot yet."
+      "note": "From deepgram-docs PR #1452 head f0d10700 (TurnInfo words[].language), which is not in specSnapshot yet."
     }
   ]
 }

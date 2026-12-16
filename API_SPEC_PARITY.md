@@ -7,15 +7,17 @@ SDK changes do not automatically reach C#. Use this document to keep the public
 ## Baseline
 
 - **API definitions:** `deepgram/deepgram-docs`
-- **Reviewed spec snapshot:** `5281babfe307b4f0ed655f8460a5a46f1e3ed26b`
-  (`2026-12-07`), pre-merge, PR #1415; re-pin after merge. The previous reviewed
-  snapshot was `229defd4c32f220af07902c24efca5e94b4c47a4` (`2026-11-10`).
+- **Reviewed spec snapshot:** `229defd4c32f220af07902c24efca5e94b4c47a4`
+  (`2026-11-10`)
 - **.NET SDK baseline:** `7.5.1`
-- **Generated SDKs reviewed against the previous snapshot:** Java `0.11.5`,
-  JavaScript `5.20.0`, and Python `7.19.0`. The generated SDKs have not been
-  regenerated for the PR #1415 snapshot, so its Flux STT rows were reviewed
-  against the specification alone; recheck them against generator output when
-  it exists.
+- **Generated SDKs reviewed against the same snapshot:** Java `0.11.5`,
+  JavaScript `5.20.0`, and Python `7.19.0`
+- **Flux STT v1.5 rows (not in the snapshot yet):** reviewed against
+  deepgram-docs PR #1415 head `2ccd18ff`, for
+  `api/specs/asyncapi/schemas/schemas.listen.v2.yml` only. That file is
+  identical at the PR's earlier heads (`491ac249`, `5281babf`), and `main` has
+  not changed it since `229defd4`. The per-word `language` row comes from
+  deepgram-docs PR #1452 (head `f0d10700`). Re-pin the snapshot once both merge.
 
 `deepgram-docs` can receive content-only changes after this commit. Before
 treating an update as an SDK change, inspect the diff under
