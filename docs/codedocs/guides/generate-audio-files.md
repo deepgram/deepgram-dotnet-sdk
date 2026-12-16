@@ -86,6 +86,7 @@ Practical advice:
 
 - `ToFile` is usually the right default for CLIs, batch jobs, and report-generation pipelines.
 - `ToStream` is better when your app uploads the generated audio somewhere else and you do not want an intermediate file on disk.
+- `ToAudioStream` (from `CreateSpeakRESTAudioStreamClient`) is better when you play the audio while it is still being made. It returns the live response stream instead of a finished `MemoryStream`.
 - Streaming TTS is more interactive, but you need to decide how to wrap raw PCM output into a playable container such as WAV, exactly as the repository examples do.
 - Use `CreateFluxSpeakRESTClient` for complete Flux TTS v2 audio or `CreateFluxSpeakWebSocketClient` for turn-based Flux TTS; see the dedicated [Flux TTS REST](/docs/api-reference/flux-speak-rest-client) and [Flux TTS WebSocket](/docs/api-reference/flux-speak-websocket-client) references.
 

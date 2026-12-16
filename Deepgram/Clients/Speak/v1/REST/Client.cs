@@ -6,6 +6,7 @@ using Deepgram.Models.Speak.v1.REST;
 using Deepgram.Models.Authenticate.v1;
 using Deepgram.Clients.Interfaces.v1;
 using Deepgram.Abstractions.v1;
+using System.Globalization;
 
 namespace Deepgram.Clients.Speak.v1.REST;
 
@@ -15,7 +16,7 @@ namespace Deepgram.Clients.Speak.v1.REST;
 /// <param name="apiKey">Required DeepgramApiKey</param>
 /// <param name="deepgramClientOptions"><see cref="DeepgramHttpClientOptions"/> for HttpClient Configuration</param>
 public class Client(string? apiKey = null, IDeepgramClientOptions? deepgramClientOptions = null, string? httpId = null)
-    : AbstractRestClient(apiKey, deepgramClientOptions, httpId), ISpeakRESTClient
+    : AbstractRestClient(apiKey, deepgramClientOptions, httpId), ISpeakRESTClient, ISpeakRESTAudioStreamClient
 {
     #region NoneCallBacks
     /// <summary>
@@ -137,7 +138,8 @@ public class Client(string? apiKey = null, IDeepgramClientOptions? deepgramClien
             switch (item.Key.ToLower())
             {
                 case Constants.ContentType:
-                    response.ContentType = item.Value;
+                    // the helper reports a missing content type as an empty string
+                    response.ContentType = string.IsNullOrEmpty(item.Value) ? null : item.Value;
                     break;
                 case Constants.RequestId:
                     response.RequestId = item.Value;
@@ -159,7 +161,7 @@ public class Client(string? apiKey = null, IDeepgramClientOptions? deepgramClien
                     response.TransferEncoding = item.Value;
                     break;
                 case Constants.Date:
-                    if (DateTime.TryParse(item.Value, out var date))
+                    if (DateTime.TryParse(item.Value, CultureInfo.InvariantCulture, DateTimeStyles.None, out var date))
                     {
                         response.Date = date;
                     }

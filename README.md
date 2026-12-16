@@ -1119,10 +1119,12 @@ var response = await speakClient.ToFile(
 Console.WriteLine($"Audio saved to: output.wav");
 ```
 
-`ToStream` and `ToFile` return once the whole clip has arrived. To start playing audio while the server is still making it, use `ToAudioStream`. It returns as soon as the response starts, and its `Stream` is the network stream, so each read waits for the next piece of audio.
+`ToStream` and `ToFile` return once the whole clip has arrived. To start playing audio while the server is still making it, create the client with `CreateSpeakRESTAudioStreamClient` and call `ToAudioStream`. It returns as soon as the response starts, and its `Stream` reads straight from the HTTP response, so a read waits until the server sends more audio.
 
 ```csharp
-using var response = await speakClient.ToAudioStream(
+var audioClient = ClientFactory.CreateSpeakRESTAudioStreamClient();
+
+using var audio = await audioClient.ToAudioStream(
     new Deepgram.Models.Speak.v1.REST.TextSource("Hello world!"),
     new SpeakSchema() { Model = "aura-2-thalia-en", Encoding = "linear16", SampleRate = "16000", Container = "none" });
 
@@ -1133,13 +1135,19 @@ using var stalled = new CancellationTokenSource();
 while (true)
 {
     stalled.CancelAfter(TimeSpan.FromSeconds(10));
-    read = await response.Stream.ReadAsync(buffer, 0, buffer.Length, stalled.Token);
+    read = await audio.Stream.ReadAsync(buffer, 0, buffer.Length, stalled.Token);
     if (read == 0) break;
     // hand buffer[0..read] to your audio player
 }
 ```
 
-The `CancellationTokenSource` you pass to `ToAudioStream` bounds the wait for the response to start (30 seconds when you pass none). It does not limit how long the audio takes to arrive. Dispose the response to release the connection.
+Things to know before you choose it over `ToStream`:
+
+- The `Stream` is not seekable and has no `Length`, so you cannot rewind it. Dispose the response when you are done to release the connection.
+- The `CancellationTokenSource` you pass to `ToAudioStream` bounds only the wait for the response to start (30 seconds when you pass none). It does not limit how long the audio takes to arrive. Pass a token to `ReadAsync`, as above, to give up on a stall.
+- A request that gets a 429 or a 5xx status is retried before the response starts, so the first audio can arrive later than a single attempt would take.
+- `linear16` with `Container = "none"` is raw samples, so you can hand each read straight to a player.
+- `ToAudioStream` is on its own interface, `ISpeakRESTAudioStreamClient`, which extends `ISpeakRESTClient`. Code that uses `CreateSpeakRESTClient` is unchanged. Flux TTS REST (`CreateFluxSpeakRESTClient`) does not have `ToAudioStream` yet.
 
 [See our API reference for more info](https://developers.deepgram.com/reference/text-to-speech-api/speak).
 

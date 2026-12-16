@@ -23,22 +23,6 @@ public interface ISpeakRESTClient
     public Task<SyncResponse> ToStream(TextSource source, SpeakSchema? speakSchema, CancellationTokenSource? cancellationToken = default,
         Dictionary<string, string>? addons = null, Dictionary<string, string>? headers = null);
 
-    /// <summary>
-    /// Speaks the text and returns the audio as it arrives, instead of after the whole clip is made.
-    /// <see cref="ToStream"/> returns once the clip is complete.
-    /// </summary>
-    /// <param name="source">The text to speak <see cref="TextSource"/></param>
-    /// <param name="speakSchema">Options for the speech <see cref="SpeakSchema"/></param>
-    /// <param name="cancellationToken">
-    /// Bounds the wait for the response to start (30 seconds when null). It does not bound how long the audio
-    /// takes to arrive: pass a token to the read calls on <see cref="SpeakStreamResponse.Stream"/> for that.
-    /// </param>
-    /// <returns>
-    /// A <see cref="SpeakStreamResponse"/> to read audio from. Dispose it to release the connection.
-    /// </returns>
-    public Task<SpeakStreamResponse> ToAudioStream(TextSource source, SpeakSchema? speakSchema, CancellationTokenSource? cancellationToken = default,
-        Dictionary<string, string>? addons = null, Dictionary<string, string>? headers = null);
-
     public Task<SyncResponse> ToFile(TextSource source, string filename, SpeakSchema? speakSchema, CancellationTokenSource? cancellationToken = default,
         Dictionary<string, string>? addons = null, Dictionary<string, string>? headers = null);
     #endregion

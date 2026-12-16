@@ -29,7 +29,7 @@ public class SpeakRestStreamingLiveIntegrationTests
         Container = "none",
     };
 
-    private static ISpeakRESTClient LiveClient()
+    private static ISpeakRESTAudioStreamClient LiveClient()
     {
         var apiKey = GlobalTestEnvironment.DeepgramApiKeyAtStartup
             ?? Environment.GetEnvironmentVariable("DEEPGRAM_API_KEY");
@@ -37,7 +37,7 @@ public class SpeakRestStreamingLiveIntegrationTests
         {
             Assert.Ignore("DEEPGRAM_API_KEY is not set. Skipping live Aura REST streaming test.");
         }
-        return ClientFactory.CreateSpeakRESTClient(apiKey!);
+        return ClientFactory.CreateSpeakRESTAudioStreamClient(apiKey!);
     }
 
     [Test]

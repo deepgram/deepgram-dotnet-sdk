@@ -18,8 +18,8 @@ namespace Deepgram.Tests.UnitTests.ClientTests;
 [TestFixture]
 public class SpeakRestStreamingTests
 {
-    private static ISpeakRESTClient NewClient(int port) =>
-        ClientFactory.CreateSpeakRESTClient(options: new DeepgramHttpClientOptions(baseAddress: $"http://127.0.0.1:{port}", onPrem: true));
+    private static ISpeakRESTAudioStreamClient NewClient(int port) =>
+        ClientFactory.CreateSpeakRESTAudioStreamClient(options: new DeepgramHttpClientOptions(baseAddress: $"http://127.0.0.1:{port}", onPrem: true));
 
     private static HttpListener StartListener(out int port)
     {
@@ -261,12 +261,81 @@ public class SpeakRestStreamingTests
     }
 
     [Test]
-    public void ToAudioStream_Should_Reject_A_Schema_With_A_CallBack()
+    public async Task ToAudioStream_Should_Reject_A_Schema_With_A_CallBack()
     {
         var client = NewClient(1);
 
         Func<Task> act = () => client.ToAudioStream(new TextSource("Ready."), new SpeakSchema { CallBack = "https://example.com/hook" });
 
-        act.Should().ThrowAsync<ArgumentException>();
+        await act.Should().ThrowAsync<ArgumentException>();
+    }
+
+    [Test]
+    public async Task ToAudioStream_Should_Keep_Delivering_Audio_When_The_Callers_Token_Fires_After_The_Response_Starts()
+    {
+        using var listener = StartListener(out var port);
+        var served = Task.Run(async () =>
+        {
+            var context = await listener.GetContextAsync();
+            context.Response.StatusCode = 200;
+            context.Response.SendChunked = true;
+            await context.Response.OutputStream.WriteAsync(new byte[] { 1, 2 });
+            await context.Response.OutputStream.FlushAsync();
+            // The token below fires while the server is still making the rest of the clip.
+            await Task.Delay(800);
+            await context.Response.OutputStream.WriteAsync(new byte[] { 3, 4 });
+            context.Response.Close();
+        });
+
+        using var token = new CancellationTokenSource(TimeSpan.FromMinutes(5));
+        using var response = await NewClient(port).ToAudioStream(new TextSource("Ready."), new SpeakSchema(), token);
+        token.CancelAfter(TimeSpan.FromMilliseconds(200));
+
+        var all = await WithTimeoutAsync(ReadExactlyAsync(response.Stream, 4), "audio keeps arriving after the caller's token fires");
+        await WithTimeoutAsync(served, "the server finishes");
+
+        all.Should().Equal(1, 2, 3, 4);
+        token.IsCancellationRequested.Should().BeTrue("the token did fire before the clip finished");
+    }
+
+    [Test]
+    public async Task ToAudioStream_Should_Report_A_Missing_Content_Type_As_Null()
+    {
+        using var listener = StartListener(out var port);
+        var served = Task.Run(async () =>
+        {
+            var context = await listener.GetContextAsync();
+            context.Response.StatusCode = 200;
+            await context.Response.OutputStream.WriteAsync(new byte[] { 1 });
+            context.Response.Close();
+        });
+
+        using var response = await NewClient(port).ToAudioStream(new TextSource("Ready."), new SpeakSchema());
+        await WithTimeoutAsync(served, "the server answers");
+
+        response.ContentType.Should().BeNull("a server that sends no content type is not the same as one that sends an empty one");
+    }
+
+    [Test]
+    public void The_Existing_Speak_Rest_Interface_And_Factory_Method_Should_Be_Unchanged()
+    {
+        // Adding a member to ISpeakRESTClient, or changing what CreateSpeakRESTClient returns, would break
+        // code compiled against an earlier release. ToAudioStream lives on a derived interface instead.
+        using (new AssertionScope())
+        {
+            typeof(ISpeakRESTClient).GetMethod("ToAudioStream").Should().BeNull();
+            typeof(ClientFactory).GetMethod(nameof(ClientFactory.CreateSpeakRESTClient), new[] { typeof(string), typeof(DeepgramHttpClientOptions), typeof(string) })!
+                .ReturnType.Should().Be(typeof(ISpeakRESTClient));
+            typeof(ISpeakRESTAudioStreamClient).GetMethod("ToAudioStream").Should().NotBeNull();
+            typeof(ISpeakRESTAudioStreamClient).Should().Implement<ISpeakRESTClient>();
+        }
+    }
+
+    [Test]
+    public void CreateSpeakRESTAudioStreamClient_Should_Return_A_Client_That_Is_Also_A_Speak_Rest_Client()
+    {
+        var client = ClientFactory.CreateSpeakRESTAudioStreamClient(options: new DeepgramHttpClientOptions(baseAddress: "http://127.0.0.1:1", onPrem: true));
+
+        client.Should().BeAssignableTo<ISpeakRESTClient>();
     }
 }

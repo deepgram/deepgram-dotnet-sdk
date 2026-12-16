@@ -246,6 +246,21 @@ public static class ClientFactory
     }
 
     /// <summary>
+    /// Create a new Speak REST client that can also return audio as it arrives (<c>ToAudioStream</c>)
+    /// </summary>
+    /// <param name="apiKey"></param>
+    /// <param name="options"></param>
+    /// <param name="httpId">Optional name for the pooled HTTP connections this client uses.
+    /// Clients created with the same name share connections; a different name is a separate pool.
+    /// Names are retained for the lifetime of the process, so use a small fixed set of values
+    /// rather than a new one per request.</param>
+    /// <returns>A client that does everything <see cref="CreateSpeakRESTClient"/> returns, plus <c>ToAudioStream</c></returns>
+    public static V1.ISpeakRESTAudioStreamClient CreateSpeakRESTAudioStreamClient(string apiKey = "", DeepgramHttpClientOptions? options = null, string? httpId = null)
+    {
+        return new SpeakRESTClient(apiKey, options, httpId);
+    }
+
+    /// <summary>
     /// Create a new AnalyzeClient
     /// </summary>
     /// <param name="apiKey"></param>

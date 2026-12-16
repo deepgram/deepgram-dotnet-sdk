@@ -51,7 +51,7 @@ public sealed class SpeakStreamResponse : IDisposable
     public string? ModelName { get; set; }
 
     /// <summary>
-    /// Character count the server billed for. Null when the server did not send it.
+    /// Character count the server reported for the request. Null when the server did not send it.
     /// </summary>
     public int? Characters { get; set; }
 

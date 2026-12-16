@@ -46,6 +46,19 @@ Task<AsyncResponse> StreamCallBack(
     Dictionary<string, string>? headers = null)
 ```
 
+`ToStream` and `ToFile` return once the whole clip has arrived. A client from `ClientFactory.CreateSpeakRESTAudioStreamClient()` (`ISpeakRESTAudioStreamClient`, which extends `ISpeakRESTClient`) also has `ToAudioStream`, which returns as soon as the response starts:
+
+```csharp
+Task<SpeakStreamResponse> ToAudioStream(
+    TextSource source,
+    SpeakSchema? speakSchema,
+    CancellationTokenSource? cancellationToken = default,
+    Dictionary<string, string>? addons = null,
+    Dictionary<string, string>? headers = null)
+```
+
+`SpeakStreamResponse.Stream` is the live response stream: it is not seekable, each read waits for the server, and you dispose the response to release the connection. The token bounds only the wait for the response to start (30 seconds when null), not how long the audio takes.
+
 ## Main schema parameters
 
 | Property | Type | Default | Description |

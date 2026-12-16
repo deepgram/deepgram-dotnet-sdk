@@ -45,7 +45,8 @@ public abstract class AbstractRestClient
     /// <summary>
     /// Re-applies the current credentials (SetApiKey/SetAccessToken may have changed them) and sends the request
     /// </summary>
-    private Task<HttpResponseMessage> SendWithCurrentAuthAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    private Task<HttpResponseMessage> SendWithCurrentAuthAsync(HttpRequestMessage request, CancellationToken cancellationToken,
+        HttpCompletionOption completionOption = HttpCompletionOption.ResponseContentRead)
     {
         if (request.Headers.Authorization == null && _httpClient.DefaultRequestHeaders.Authorization == null)
         {
@@ -55,24 +56,7 @@ public abstract class AbstractRestClient
                 request.Headers.Authorization = auth;
             }
         }
-        return _httpClient.SendAsync(request, cancellationToken);
-    }
-
-    /// <summary>
-    /// Same as <see cref="SendWithCurrentAuthAsync(HttpRequestMessage, CancellationToken)"/>, but returns as soon
-    /// as the response headers arrive so the caller can read the body as a stream
-    /// </summary>
-    private Task<HttpResponseMessage> SendStreamingWithCurrentAuthAsync(HttpRequestMessage request, CancellationToken cancellationToken)
-    {
-        if (request.Headers.Authorization == null && _httpClient.DefaultRequestHeaders.Authorization == null)
-        {
-            var auth = HttpClientFactory.GetAuthenticationHeader(_options);
-            if (auth != null)
-            {
-                request.Headers.Authorization = auth;
-            }
-        }
-        return _httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+        return _httpClient.SendAsync(request, completionOption, cancellationToken);
     }
 
     /// <summary>
@@ -239,7 +223,7 @@ public abstract class AbstractRestClient
             AddHeaders("PostRetrieveStreamAsync<R, S>", request, headers);
 
             Log.Verbose("PostRetrieveStreamAsync<R, S>", "Calling _httpClient.SendAsync...");
-            response = await SendStreamingWithCurrentAuthAsync(request, token).ConfigureAwait(false);
+            response = await SendWithCurrentAuthAsync(request, token, HttpCompletionOption.ResponseHeadersRead).ConfigureAwait(false);
 
             if (!response.IsSuccessStatusCode)
             {
