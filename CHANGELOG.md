@@ -1,5 +1,12 @@
 # Changelog
 
+## [7.9.0](https://github.com/deepgram/deepgram-dotnet-sdk/compare/7.8.0...7.9.0) (2026-12-17)
+
+
+### Features
+
+* add Flux STT versioned model names and Connected model_info ([14c9c7c](https://github.com/deepgram/deepgram-dotnet-sdk/commit/14c9c7ce6bf40127a5861233f2304f54fc4a0048))
+
 ## [7.8.0](https://github.com/deepgram/deepgram-dotnet-sdk/compare/7.7.0...7.8.0) (2026-12-15)
 
 
