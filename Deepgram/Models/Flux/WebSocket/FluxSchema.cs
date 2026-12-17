@@ -12,8 +12,12 @@ namespace Deepgram.Models.Flux.WebSocket;
 public class FluxSchema
 {
     /// <summary>
-    /// REQUIRED. The Flux model to use: "flux-general-en" (English) or "flux-general-multi"
-    /// (multilingual). Connect throws a DeepgramException when not set.
+    /// REQUIRED. The Flux STT model to use. Pass a bare name, "flux-general-en" (English) or
+    /// "flux-general-multi" (multilingual), to use the current default version, or a versioned
+    /// name such as "flux-general-en-v1.5" or "flux-general-multi-v1.5" to pin an exact model.
+    /// The value is sent as-is, so any model name the server accepts works.
+    /// <see cref="ConnectedResponse.ModelInfo"/> can list the models serving this request.
+    /// Connect throws a DeepgramException when not set.
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     [JsonPropertyName("model")]
@@ -75,7 +79,8 @@ public class FluxSchema
 
     /// <summary>
     /// Language hints for multilingual transcription. Only valid when Model is
-    /// "flux-general-multi". Sent as a repeated query parameter, one per hint.
+    /// "flux-general-multi" or one of its versioned names, such as "flux-general-multi-v1.5".
+    /// Sent as a repeated query parameter, one per hint.
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     [JsonPropertyName("language_hint")]

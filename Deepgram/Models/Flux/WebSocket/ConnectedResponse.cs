@@ -33,6 +33,14 @@ public record ConnectedResponse
     public int? SequenceId { get; set; }
 
     /// <summary>
+    /// The models serving this request. Null when the server sends no model
+    /// information.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [JsonPropertyName("model_info")]
+    public List<FluxModelInfo>? ModelInfo { get; set; }
+
+    /// <summary>
     /// Override ToString method to serialize the object
     /// </summary>
     public override string ToString()

@@ -35,8 +35,8 @@ public class ConfigureSchema
     public List<string>? Keyterms { get; set; }
 
     /// <summary>
-    /// Language hints. Only valid when the model is flux-general-multi. An empty list clears
-    /// the hints; null keeps the current hints.
+    /// Language hints. Only valid when the model is flux-general-multi or one of its versioned
+    /// names. An empty list clears the hints; null keeps the current hints.
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     [JsonPropertyName("language_hints")]

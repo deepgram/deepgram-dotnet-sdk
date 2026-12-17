@@ -117,7 +117,7 @@ public class LiveSchema
 }
 ```
 
-`Deepgram.Models.Flux.WebSocket.FluxSchema` configures Flux STT on `/v2/listen`. `Model` is required (`flux-general-en` or `flux-general-multi`). For raw audio, set `Encoding` and `SampleRate`; optional turn controls are `EotThreshold`, `EagerEotThreshold`, and `EotTimeoutMs`. `LanguageHint` is only valid with `flux-general-multi`.
+`Deepgram.Models.Flux.WebSocket.FluxSchema` configures Flux STT on `/v2/listen`. `Model` is required: a bare name (`flux-general-en`, `flux-general-multi`) or a versioned name such as `flux-general-multi-v1.5`. For raw audio, set `Encoding` and `SampleRate`; optional turn controls are `EotThreshold`, `EagerEotThreshold`, and `EotTimeoutMs`. `LanguageHint` is only valid with `flux-general-multi` or one of its versioned names.
 
 ```csharp
 public class FluxSchema
