@@ -1114,7 +1114,77 @@ public class WebSocketLifecycleTests
         client.SendMessage(System.Text.Encoding.UTF8.GetBytes("{\"type\":\"KeepAlive\"}"));
         await Task.Delay(200);
 
+        // The loopback server stops reading at the close frame, so this cannot see a frame sent after
+        // it; the no-throw assertions above are the guard. This only pins that nothing came before it.
         server.DataFrames.Should().ContainSingle().Which.Text.Should().Contain("\"Settings\"");
+    }
+
+    [Test]
+    public async Task AgentClient_Immediate_Send_Waiting_Behind_SendClose_Should_Not_Throw()
+    {
+        // The server never answers the close frame, so the client stays in CloseSent.
+        using var server = new LoopbackWebSocketServer(connection => connection.CloseFrameReceived);
+        var apiKey = NewApiKey();
+        var options = new DeepgramWsClientOptions(apiKey, server.Endpoint, keepAlive: false, onPrem: true);
+        using var client = new Deepgram.Clients.Agent.v2.WebSocket.Client(apiKey, options);
+        (await client.Connect(new AgentModels.SettingsSchema())).Should().BeTrue();
+
+        // Queue SendClose() and then a send on the send lock, in that order, then let both run.
+        var sendLock = client.SendLock;
+        sendLock.Wait(GateTimeout).Should().BeTrue();
+        Task sendClose, send;
+        try
+        {
+            sendClose = client.SendClose();
+            send = client.SendBinaryImmediately(new byte[] { 1, 2 });
+            send.IsCompleted.Should().BeFalse("the send waits for the send lock behind SendClose()");
+        }
+        finally
+        {
+            sendLock.Release();
+        }
+
+        await sendClose.WaitAsync(GateTimeout);
+        await send.Invoking(t => t.WaitAsync(GateTimeout)).Should().NotThrowAsync();
+    }
+
+    [Test]
+    public async Task AgentClient_Queued_Send_Overtaken_By_SendClose_Should_Not_Log_An_Error()
+    {
+        using var server = new LoopbackWebSocketServer(connection => connection.CloseFrameReceived);
+        var apiKey = NewApiKey();
+        var options = new DeepgramWsClientOptions(apiKey, server.Endpoint, keepAlive: false, onPrem: true);
+        using var client = new Deepgram.Clients.Agent.v2.WebSocket.Client(apiKey, options);
+        var logs = new SignalingLoggerProvider();
+        Log.ResetAndConfigureForTests(LoggerFactory.Create(builder =>
+        {
+            builder.SetMinimumLevel(MelLogLevel.Trace);
+            builder.AddProvider(logs);
+        }));
+        var release = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        try
+        {
+            (await client.Connect(new AgentModels.SettingsSchema())).Should().BeTrue();
+            await server.WaitForConnectionAsync(1).WaitAsync(GateTimeout);
+            var errorLogged = logs.WhenLogged("WebSocketException thrown");
+            var dropped = logs.WhenLogged("The WebSocket was closed for sending");
+
+            // Hold the sender just before it sends a queued message, close, then let it send.
+            logs.HoldWhenLogged("Sending message...", release.Task);
+            var senderHeld = logs.WhenLogged("Sending message...");
+            client.SendBinary(new byte[] { 1, 2 });
+            await senderHeld.WaitAsync(GateTimeout);
+            await client.SendClose().WaitAsync(GateTimeout);
+            release.TrySetResult(true);
+
+            await dropped.WaitAsync(GateTimeout);
+            errorLogged.IsCompleted.Should().BeFalse("a send overtaken by SendClose() is dropped, not reported as a failure");
+        }
+        finally
+        {
+            release.TrySetResult(true);
+            Log.Reset();
+        }
     }
 
     [Test]

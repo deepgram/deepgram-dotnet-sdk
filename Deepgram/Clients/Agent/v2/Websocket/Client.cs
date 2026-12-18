@@ -824,9 +824,10 @@ public class Client : AbstractWebSocketClient, IAgentProtocolClient
     /// <summary>
     /// Ends the session with the WebSocket close handshake: the Agent API has no close message and
     /// rejects one. Close is raised when the server answers the handshake, not when this returns.
-    /// After this returns the client sends nothing more on the connection: later sends are dropped
-    /// without an error. With nullByte, sends a single zero byte instead and does not end the
-    /// session; that option is kept for compatibility and the Agent API has no use for it.
+    /// From then on the client sends nothing more on the connection: later sends, and sends already
+    /// waiting to go out, are dropped without an error. With nullByte, sends a single zero byte
+    /// instead and does not end the session; that option is kept for compatibility and the Agent
+    /// API has no use for it.
     /// </summary>
     public override async Task SendClose(bool nullByte = false, CancellationTokenSource? _cancellationToken = null)
     {
@@ -867,6 +868,35 @@ public class Client : AbstractWebSocketClient, IAgentProtocolClient
         {
             // A concurrent Stop() or Dispose() released the connection while this waited or sent.
             Log.Debug("SendClose", "The connection was released while closing. Skipping...");
+        }
+    }
+
+    /// <summary>
+    /// SendClose() closes the socket's output without marking the connection as stopping, so a send
+    /// that was already waiting for the send lock can reach a socket in CloseSent. That send is
+    /// dropped quietly, like every send made after SendClose() returns.
+    /// </summary>
+    internal override async Task SendOnConnection(ConnectionState owned, ArraySegment<byte> data, WebSocketMessageType messageType, CancellationToken token, bool allowStopping = false)
+    {
+        try
+        {
+            await base.SendOnConnection(owned, data, messageType, token, allowStopping).ConfigureAwait(false);
+        }
+        catch (WebSocketException) when (IsClosedForSending(owned))
+        {
+            Log.Debug("SendOnConnection", "The WebSocket was closed for sending. Dropping the message...");
+        }
+    }
+
+    private static bool IsClosedForSending(ConnectionState owned)
+    {
+        try
+        {
+            return owned.Socket.State is WebSocketState.CloseSent or WebSocketState.Closed;
+        }
+        catch (ObjectDisposedException)
+        {
+            return true;
         }
     }
 
