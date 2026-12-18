@@ -231,6 +231,9 @@ public sealed class LoopbackWebSocketServer : IDisposable
         /// <summary>Sends a server text frame.</summary>
         public Task SendTextAsync(string text) => WriteFrameAsync(0x1, Encoding.UTF8.GetBytes(text));
 
+        /// <summary>Sends a server binary frame.</summary>
+        public Task SendBinaryAsync(byte[] data) => WriteFrameAsync(0x2, data);
+
         /// <summary>Sends a server close frame (normal closure). The TCP connection stays open.</summary>
         public async Task SendCloseAsync()
         {
