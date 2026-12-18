@@ -206,7 +206,8 @@ public interface IAgentWebSocketClient
     public Task SendInjectUserMessage(InjectUserMessageSchema injectUserMessageSchema);
 
     /// <summary>
-    /// Sends a Close message to Deepgram
+    /// Sends nothing: the Agent API has no close message and rejects one. Stop() closes the
+    /// WebSocket. With nullByte, sends a single zero byte.
     /// </summary>
     public Task SendClose(bool nullByte = false, CancellationTokenSource? _cancellationToken = null);
 

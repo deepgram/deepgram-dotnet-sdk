@@ -1023,6 +1023,26 @@ public class WebSocketLifecycleTests
     }
 
     [Test]
+    public async Task AgentClient_Stop_Should_Send_No_Close_Message()
+    {
+        using var server = new LoopbackWebSocketServer();
+        var apiKey = NewApiKey();
+        var options = new DeepgramWsClientOptions(apiKey, server.Endpoint, keepAlive: false, onPrem: true);
+        using var client = new Deepgram.Clients.Agent.v2.WebSocket.Client(apiKey, options);
+        var closed = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        await client.Subscribe(new EventHandler<AgentModels.CloseResponse>((_, _) => closed.TrySetResult(true)));
+
+        (await client.Connect(new AgentModels.SettingsSchema())).Should().BeTrue();
+        var connection = await server.WaitForConnectionAsync(1).WaitAsync(GateTimeout);
+        (await client.Stop()).Should().BeTrue();
+        await closed.Task.WaitAsync(GateTimeout);
+        await connection.Closed.WaitAsync(GateTimeout);
+
+        // The Agent API rejects {"type":"Close"} (#533).
+        server.DataFrames.Should().NotContain(f => f.IsText && f.Text.Contains("\"Close\""));
+    }
+
+    [Test]
     public async Task AgentClient_Connect_After_A_Failed_Settings_Send_Should_Open_A_New_Connection()
     {
         using var server = new LoopbackWebSocketServer();

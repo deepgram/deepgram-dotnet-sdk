@@ -822,7 +822,8 @@ public class Client : AbstractWebSocketClient, IAgentProtocolClient
         await SendMessageImmediately(owned, Encoding.UTF8.GetBytes(new AgentForceEndTurnSchema().ToString())).ConfigureAwait(false);
     }
     /// <summary>
-    /// Sends a Close message to Deepgram
+    /// Sends nothing: the Agent API has no close message and rejects one. Stop() closes the
+    /// WebSocket. With nullByte, sends a single zero byte.
     /// </summary>
     public override Task SendClose(bool nullByte = false, CancellationTokenSource? _cancellationToken = null)
     {
@@ -836,7 +837,7 @@ public class Client : AbstractWebSocketClient, IAgentProtocolClient
     }
 
     /// <summary>
-    /// Sends the close message on one connection's socket only, never on a newer connection (#455).
+    /// Sends the null byte on one connection's socket only, never on a newer connection (#455).
     /// </summary>
     private protected override async Task SendClose(ConnectionState owned, bool nullByte, CancellationTokenSource? _cancellationToken)
     {
@@ -846,19 +847,17 @@ public class Client : AbstractWebSocketClient, IAgentProtocolClient
             return;
         }
 
-        Log.Debug("SendClose", "Sending Close Message Immediately...");
         if (nullByte)
         {
+            Log.Debug("SendClose", "Sending a null byte...");
             // send a close to Deepgram
             var token = _cancellationToken?.Token ?? owned.Token;
             await SendOnConnection(owned, new ArraySegment<byte>(new byte[1] { 0 }), WebSocketMessageType.Binary, token, allowStopping: true).ConfigureAwait(false);
             return;
         }
 
-        ControlMessage message = new ControlMessage(AgentClientTypes.Close);
-        byte[] data = Encoding.ASCII.GetBytes(message.ToString());
-        // The caller's token bounds the send, so Stop(token) keeps its timeout.
-        await SendOnConnection(owned, new ArraySegment<byte>(data), WebSocketMessageType.Text, _cancellationToken?.Token ?? owned.Token, allowStopping: true).ConfigureAwait(false);
+        // The Agent API answers {"type":"Close"} with UNPARSABLE_CLIENT_MESSAGE (#533).
+        Log.Debug("SendClose", "The Agent API has no close message. Skipping...");
     }
     #endregion
 
