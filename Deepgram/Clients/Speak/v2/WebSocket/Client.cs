@@ -440,6 +440,13 @@ public class Client : AbstractWebSocketClient, ISpeakWebSocketClient
             return;
         }
 
+        // A handler that calls Stop() during Stop() must not send it twice.
+        if (!owned.TryMarkCloseMessageSent())
+        {
+            Log.Debug("SendClose", "Close already sent for this connection. Skipping...");
+            return;
+        }
+
         ControlMessage message = new ControlMessage(Constants.Close);
             byte[] data = Encoding.UTF8.GetBytes(message.ToString());
             await SendOnConnection(owned, new ArraySegment<byte>(data), WebSocketMessageType.Text, _cancellationToken?.Token ?? owned.Token, allowStopping: true).ConfigureAwait(false);

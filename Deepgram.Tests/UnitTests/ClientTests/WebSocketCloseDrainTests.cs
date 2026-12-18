@@ -112,4 +112,20 @@ public class WebSocketCloseDrainTests
 
         flushed.Task.IsCompleted.Should().BeTrue("Flushed arrived inside Stop()'s wait");
     }
+
+    [Test]
+    public async Task Aura_Stop_From_A_Handler_During_Stop_Should_Send_Close_Once()
+    {
+        using var server = DrainingServer("Close", TimeSpan.FromMilliseconds(10), """{"type":"Flushed","sequence_id":1}""");
+        var client = ClientFactory.CreateSpeakWebSocketClient(options: new DeepgramWsClientOptions(baseAddress: server.Endpoint, onPrem: true));
+        Task<bool>? inner = null;
+        await client.Subscribe(new EventHandler<AuraModels.FlushedResponse>((_, _) => inner = client.Stop()));
+
+        (await client.Connect(new AuraModels.SpeakSchema())).Should().BeTrue();
+        (await client.Stop().WaitAsync(Timeout)).Should().BeTrue();
+        inner.Should().NotBeNull();
+        (await inner!.WaitAsync(Timeout)).Should().BeTrue();
+
+        server.DataFrames.Count(f => f.IsText && f.Text.Contains("\"Close\"")).Should().Be(1);
+    }
 }
