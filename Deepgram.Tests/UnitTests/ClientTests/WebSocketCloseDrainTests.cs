@@ -7,6 +7,7 @@ using Deepgram.Tests.Fakes;
 using NovaModels = Deepgram.Models.Listen.v2.WebSocket;
 using SttModels = Deepgram.Models.Flux.WebSocket;
 using TtsModels = Deepgram.Models.Flux.Speak.WebSocket;
+using AuraModels = Deepgram.Models.Speak.v2.WebSocket;
 
 namespace Deepgram.Tests.UnitTests.ClientTests;
 
@@ -95,5 +96,63 @@ public class WebSocketCloseDrainTests
         (await inner!.WaitAsync(Timeout)).Should().BeTrue();
 
         server.DataFrames.Count(f => f.IsText && f.Text.Contains("CloseStream")).Should().Be(1);
+    }
+
+    // Aura streaming waits 100 ms after Close.
+    [Test]
+    public async Task Aura_Stop_Should_Deliver_The_Flushed_Sent_After_Close()
+    {
+        using var server = DrainingServer("Close", TimeSpan.FromMilliseconds(10), """{"type":"Flushed","sequence_id":1}""");
+        var client = ClientFactory.CreateSpeakWebSocketClient(options: new DeepgramWsClientOptions(baseAddress: server.Endpoint, onPrem: true));
+        var flushed = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        await client.Subscribe(new EventHandler<AuraModels.FlushedResponse>((_, _) => flushed.TrySetResult(true)));
+
+        (await client.Connect(new AuraModels.SpeakSchema())).Should().BeTrue();
+        (await client.Stop().WaitAsync(Timeout)).Should().BeTrue();
+
+        flushed.Task.IsCompleted.Should().BeTrue("Flushed arrived inside Stop()'s wait");
+    }
+
+    [Test]
+    public async Task Aura_Stop_Should_Deliver_The_Audio_Sent_After_Close()
+    {
+        using var server = new LoopbackWebSocketServer(async connection =>
+        {
+            while (true)
+            {
+                var frame = await connection.ReadFrameAsync();
+                if (!frame.IsText || !frame.Text.Contains("\"Close\"")) continue;
+                await Task.Delay(10);
+                await connection.SendBinaryAsync(new byte[] { 1, 2, 3, 4 });
+                await connection.SendCloseAsync();
+                return;
+            }
+        });
+        var client = ClientFactory.CreateSpeakWebSocketClient(options: new DeepgramWsClientOptions(baseAddress: server.Endpoint, onPrem: true));
+        var audio = new TaskCompletionSource<long>(TaskCreationOptions.RunContinuationsAsynchronously);
+        await client.Subscribe(new EventHandler<AuraModels.AudioResponse>((_, e) => audio.TrySetResult(e.Stream?.Length ?? 0)));
+
+        (await client.Connect(new AuraModels.SpeakSchema())).Should().BeTrue();
+        (await client.Stop().WaitAsync(Timeout)).Should().BeTrue();
+
+        audio.Task.IsCompleted.Should().BeTrue("audio arrived inside Stop()'s wait");
+        (await audio.Task).Should().Be(4);
+    }
+
+    // Without delivery during Stop() the handler never runs, so inner stays null.
+    [Test]
+    public async Task Aura_Stop_From_A_Handler_During_Stop_Should_Send_Close_Once()
+    {
+        using var server = DrainingServer("Close", TimeSpan.FromMilliseconds(10), """{"type":"Flushed","sequence_id":1}""");
+        var client = ClientFactory.CreateSpeakWebSocketClient(options: new DeepgramWsClientOptions(baseAddress: server.Endpoint, onPrem: true));
+        Task<bool>? inner = null;
+        await client.Subscribe(new EventHandler<AuraModels.FlushedResponse>((_, _) => inner = client.Stop()));
+
+        (await client.Connect(new AuraModels.SpeakSchema())).Should().BeTrue();
+        (await client.Stop().WaitAsync(Timeout)).Should().BeTrue();
+        inner.Should().NotBeNull();
+        (await inner!.WaitAsync(Timeout)).Should().BeTrue();
+
+        server.DataFrames.Count(f => f.IsText && f.Text.Contains("\"Close\"")).Should().Be(1);
     }
 }
