@@ -206,7 +206,12 @@ public interface IAgentWebSocketClient
     public Task SendInjectUserMessage(InjectUserMessageSchema injectUserMessageSchema);
 
     /// <summary>
-    /// Sends a Close message to Deepgram
+    /// Ends the session with the WebSocket close handshake: the Agent API has no close message and
+    /// rejects one. Close is raised when the server answers the handshake, not when this returns.
+    /// From then on the client sends nothing more on the connection: later sends, and sends already
+    /// waiting to go out, are dropped without an error. With nullByte, sends a single zero byte
+    /// instead and does not end the session; that option is kept for compatibility and the Agent
+    /// API has no use for it.
     /// </summary>
     public Task SendClose(bool nullByte = false, CancellationTokenSource? _cancellationToken = null);
 

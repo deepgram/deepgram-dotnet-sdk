@@ -1023,6 +1023,171 @@ public class WebSocketLifecycleTests
     }
 
     [Test]
+    public async Task AgentClient_Stop_Should_Send_No_Close_Message()
+    {
+        using var server = new LoopbackWebSocketServer();
+        var apiKey = NewApiKey();
+        var options = new DeepgramWsClientOptions(apiKey, server.Endpoint, keepAlive: false, onPrem: true);
+        using var client = new Deepgram.Clients.Agent.v2.WebSocket.Client(apiKey, options);
+        var closed = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        await client.Subscribe(new EventHandler<AgentModels.CloseResponse>((_, _) => closed.TrySetResult(true)));
+
+        (await client.Connect(new AgentModels.SettingsSchema())).Should().BeTrue();
+        var connection = await server.WaitForConnectionAsync(1).WaitAsync(GateTimeout);
+        (await client.Stop()).Should().BeTrue();
+        await closed.Task.WaitAsync(GateTimeout);
+        await connection.Closed.WaitAsync(GateTimeout);
+
+        // Only Settings: the Agent API rejects {"type":"Close"} (#533).
+        server.DataFrames.Should().ContainSingle().Which.Text.Should().Contain("\"Settings\"");
+    }
+
+    [Test]
+    public async Task AgentClient_SendClose_Should_End_The_Session_Without_A_Close_Message()
+    {
+        using var server = new LoopbackWebSocketServer(async connection =>
+        {
+            await connection.CloseFrameReceived;
+            await connection.SendCloseAsync();
+        });
+        var apiKey = NewApiKey();
+        var options = new DeepgramWsClientOptions(apiKey, server.Endpoint, keepAlive: false, onPrem: true);
+        using var client = new Deepgram.Clients.Agent.v2.WebSocket.Client(apiKey, options);
+        var closed = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        await client.Subscribe(new EventHandler<AgentModels.CloseResponse>((_, _) => closed.TrySetResult(true)));
+
+        (await client.Connect(new AgentModels.SettingsSchema())).Should().BeTrue();
+        await client.SendClose();
+        await closed.Task.WaitAsync(GateTimeout);
+
+        using (new AssertionScope())
+        {
+            client.IsConnected().Should().BeFalse();
+            server.DataFrames.Should().ContainSingle().Which.Text.Should().Contain("\"Settings\"");
+        }
+    }
+
+    [Test]
+    public async Task AgentClient_SendClose_Should_Not_Throw_When_The_Connection_Is_Released_While_It_Waits()
+    {
+        using var server = new LoopbackWebSocketServer();
+        var apiKey = NewApiKey();
+        var options = new DeepgramWsClientOptions(apiKey, server.Endpoint, keepAlive: false, onPrem: true);
+        var client = new Deepgram.Clients.Agent.v2.WebSocket.Client(apiKey, options);
+        (await client.Connect(new AgentModels.SettingsSchema())).Should().BeTrue();
+
+        // Hold the send lock so SendClose() waits on it, then release the connection under it.
+        var sendLock = client.SendLock;
+        sendLock.Wait(GateTimeout).Should().BeTrue();
+        Task sendClose;
+        try
+        {
+            sendClose = client.SendClose();
+            sendClose.IsCompleted.Should().BeFalse("SendClose() waits for the send lock");
+            client.Dispose();
+        }
+        finally
+        {
+            sendLock.Release();
+        }
+
+        await sendClose.Invoking(t => t.WaitAsync(GateTimeout)).Should().NotThrowAsync();
+    }
+
+    [Test]
+    public async Task AgentClient_Sends_After_SendClose_Should_Be_Dropped()
+    {
+        // The server never answers the close frame, so the client stays in CloseSent.
+        using var server = new LoopbackWebSocketServer(connection => connection.CloseFrameReceived);
+        var apiKey = NewApiKey();
+        var options = new DeepgramWsClientOptions(apiKey, server.Endpoint, keepAlive: false, onPrem: true);
+        using var client = new Deepgram.Clients.Agent.v2.WebSocket.Client(apiKey, options);
+        (await client.Connect(new AgentModels.SettingsSchema())).Should().BeTrue();
+        var connection = await server.WaitForConnectionAsync(1).WaitAsync(GateTimeout);
+
+        await client.SendClose();
+        await connection.CloseFrameReceived.WaitAsync(GateTimeout);
+
+        await client.Invoking(c => c.SendMessageImmediately(System.Text.Encoding.UTF8.GetBytes("{\"type\":\"KeepAlive\"}")))
+            .Should().NotThrowAsync();
+        await client.Invoking(c => c.SendBinaryImmediately(new byte[] { 1, 2 })).Should().NotThrowAsync();
+        client.SendMessage(System.Text.Encoding.UTF8.GetBytes("{\"type\":\"KeepAlive\"}"));
+        await Task.Delay(200);
+
+        // The loopback server stops reading at the close frame, so this cannot see a frame sent after
+        // it; the no-throw assertions above are the guard. This only pins that nothing came before it.
+        server.DataFrames.Should().ContainSingle().Which.Text.Should().Contain("\"Settings\"");
+    }
+
+    [Test]
+    public async Task AgentClient_Immediate_Send_Waiting_Behind_SendClose_Should_Not_Throw()
+    {
+        // The server never answers the close frame, so the client stays in CloseSent.
+        using var server = new LoopbackWebSocketServer(connection => connection.CloseFrameReceived);
+        var apiKey = NewApiKey();
+        var options = new DeepgramWsClientOptions(apiKey, server.Endpoint, keepAlive: false, onPrem: true);
+        using var client = new Deepgram.Clients.Agent.v2.WebSocket.Client(apiKey, options);
+        (await client.Connect(new AgentModels.SettingsSchema())).Should().BeTrue();
+
+        // Queue SendClose() and then a send on the send lock, in that order, then let both run.
+        var sendLock = client.SendLock;
+        sendLock.Wait(GateTimeout).Should().BeTrue();
+        Task sendClose, send;
+        try
+        {
+            sendClose = client.SendClose();
+            send = client.SendBinaryImmediately(new byte[] { 1, 2 });
+            send.IsCompleted.Should().BeFalse("the send waits for the send lock behind SendClose()");
+        }
+        finally
+        {
+            sendLock.Release();
+        }
+
+        await sendClose.WaitAsync(GateTimeout);
+        await send.Invoking(t => t.WaitAsync(GateTimeout)).Should().NotThrowAsync();
+    }
+
+    [Test]
+    public async Task AgentClient_Queued_Send_Overtaken_By_SendClose_Should_Not_Log_An_Error()
+    {
+        using var server = new LoopbackWebSocketServer(connection => connection.CloseFrameReceived);
+        var apiKey = NewApiKey();
+        var options = new DeepgramWsClientOptions(apiKey, server.Endpoint, keepAlive: false, onPrem: true);
+        using var client = new Deepgram.Clients.Agent.v2.WebSocket.Client(apiKey, options);
+        var logs = new SignalingLoggerProvider();
+        Log.ResetAndConfigureForTests(LoggerFactory.Create(builder =>
+        {
+            builder.SetMinimumLevel(MelLogLevel.Trace);
+            builder.AddProvider(logs);
+        }));
+        var release = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        try
+        {
+            (await client.Connect(new AgentModels.SettingsSchema())).Should().BeTrue();
+            await server.WaitForConnectionAsync(1).WaitAsync(GateTimeout);
+            var errorLogged = logs.WhenLogged("WebSocketException thrown");
+            var dropped = logs.WhenLogged("The WebSocket was closed for sending");
+
+            // Hold the sender just before it sends a queued message, close, then let it send.
+            logs.HoldWhenLogged("Sending message...", release.Task);
+            var senderHeld = logs.WhenLogged("Sending message...");
+            client.SendBinary(new byte[] { 1, 2 });
+            await senderHeld.WaitAsync(GateTimeout);
+            await client.SendClose().WaitAsync(GateTimeout);
+            release.TrySetResult(true);
+
+            await dropped.WaitAsync(GateTimeout);
+            errorLogged.IsCompleted.Should().BeFalse("a send overtaken by SendClose() is dropped, not reported as a failure");
+        }
+        finally
+        {
+            release.TrySetResult(true);
+            Log.Reset();
+        }
+    }
+
+    [Test]
     public async Task AgentClient_Connect_After_A_Failed_Settings_Send_Should_Open_A_New_Connection()
     {
         using var server = new LoopbackWebSocketServer();

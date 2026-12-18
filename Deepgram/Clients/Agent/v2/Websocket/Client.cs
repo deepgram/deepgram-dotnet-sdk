@@ -822,21 +822,86 @@ public class Client : AbstractWebSocketClient, IAgentProtocolClient
         await SendMessageImmediately(owned, Encoding.UTF8.GetBytes(new AgentForceEndTurnSchema().ToString())).ConfigureAwait(false);
     }
     /// <summary>
-    /// Sends a Close message to Deepgram
+    /// Ends the session with the WebSocket close handshake: the Agent API has no close message and
+    /// rejects one. Close is raised when the server answers the handshake, not when this returns.
+    /// From then on the client sends nothing more on the connection: later sends, and sends already
+    /// waiting to go out, are dropped without an error. With nullByte, sends a single zero byte
+    /// instead and does not end the session; that option is kept for compatibility and the Agent
+    /// API has no use for it.
     /// </summary>
-    public override Task SendClose(bool nullByte = false, CancellationTokenSource? _cancellationToken = null)
+    public override async Task SendClose(bool nullByte = false, CancellationTokenSource? _cancellationToken = null)
     {
         var owned = CurrentConnection;
         if (owned == null)
         {
             Log.Warning("SendClose", "ClientWebSocket is null or not connected. Skipping...");
-            return Task.CompletedTask;
+            return;
         }
-        return SendClose(owned, nullByte, _cancellationToken);
+        if (nullByte)
+        {
+            await SendClose(owned, nullByte, _cancellationToken).ConfigureAwait(false);
+            return;
+        }
+
+        var token = _cancellationToken?.Token ?? owned.Token;
+        try
+        {
+            await _mutexSend.WaitAsync(token).ConfigureAwait(false);
+            try
+            {
+                if (!owned.IsReleased && !owned.IsStopping && owned.Socket.State == WebSocketState.Open)
+                {
+                    Log.Debug("SendClose", "Closing the WebSocket...");
+                    await owned.Socket.CloseOutputAsync(WebSocketCloseStatus.NormalClosure, string.Empty, token).ConfigureAwait(false);
+                }
+            }
+            finally
+            {
+                _mutexSend.Release();
+            }
+        }
+        catch (ObjectDisposedException) when (owned.IsReleased)
+        {
+            Log.Debug("SendClose", "The connection was released. Skipping...");
+        }
+        catch (OperationCanceledException) when (owned.IsReleased)
+        {
+            // A concurrent Stop() or Dispose() released the connection while this waited or sent.
+            Log.Debug("SendClose", "The connection was released while closing. Skipping...");
+        }
     }
 
     /// <summary>
-    /// Sends the close message on one connection's socket only, never on a newer connection (#455).
+    /// SendClose() closes the socket's output without marking the connection as stopping, so a send
+    /// that was already waiting for the send lock can reach a socket in CloseSent. That send is
+    /// dropped quietly, like every send made after SendClose() returns.
+    /// </summary>
+    internal override async Task SendOnConnection(ConnectionState owned, ArraySegment<byte> data, WebSocketMessageType messageType, CancellationToken token, bool allowStopping = false)
+    {
+        try
+        {
+            await base.SendOnConnection(owned, data, messageType, token, allowStopping).ConfigureAwait(false);
+        }
+        catch (WebSocketException) when (IsClosedForSending(owned))
+        {
+            Log.Debug("SendOnConnection", "The WebSocket was closed for sending. Dropping the message...");
+        }
+    }
+
+    private static bool IsClosedForSending(ConnectionState owned)
+    {
+        try
+        {
+            return owned.Socket.State is WebSocketState.CloseSent or WebSocketState.Closed;
+        }
+        catch (ObjectDisposedException)
+        {
+            return true;
+        }
+    }
+
+    /// <summary>
+    /// Sends the null byte on one connection's socket only, never on a newer connection (#455).
     /// </summary>
     private protected override async Task SendClose(ConnectionState owned, bool nullByte, CancellationTokenSource? _cancellationToken)
     {
@@ -846,19 +911,16 @@ public class Client : AbstractWebSocketClient, IAgentProtocolClient
             return;
         }
 
-        Log.Debug("SendClose", "Sending Close Message Immediately...");
         if (nullByte)
         {
-            // send a close to Deepgram
+            Log.Debug("SendClose", "Sending a null byte...");
             var token = _cancellationToken?.Token ?? owned.Token;
             await SendOnConnection(owned, new ArraySegment<byte>(new byte[1] { 0 }), WebSocketMessageType.Binary, token, allowStopping: true).ConfigureAwait(false);
             return;
         }
 
-        ControlMessage message = new ControlMessage(AgentClientTypes.Close);
-        byte[] data = Encoding.ASCII.GetBytes(message.ToString());
-        // The caller's token bounds the send, so Stop(token) keeps its timeout.
-        await SendOnConnection(owned, new ArraySegment<byte>(data), WebSocketMessageType.Text, _cancellationToken?.Token ?? owned.Token, allowStopping: true).ConfigureAwait(false);
+        // The Agent API answers {"type":"Close"} with UNPARSABLE_CLIENT_MESSAGE (#533).
+        Log.Debug("SendClose", "The Agent API has no close message. Skipping...");
     }
     #endregion
 

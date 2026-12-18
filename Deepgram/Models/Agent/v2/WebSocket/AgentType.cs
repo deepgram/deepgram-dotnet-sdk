@@ -52,5 +52,6 @@ public static class AgentClientTypes
     public const string CustomFromThinkProvider = "__customFromThinkProvider";
     public const string KeepAlive = "KeepAlive";
     public const string ForceEndTurn = "ForceEndTurn";
+    [Obsolete("The Agent API has no Close message and rejects one. Use Stop() or SendClose(), which close the WebSocket.", false)]
     public const string Close = "Close";
 }
