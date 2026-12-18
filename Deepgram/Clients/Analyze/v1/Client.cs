@@ -140,7 +140,10 @@ public class Client(string? apiKey = null, IDeepgramClientOptions? deepgramClien
 
         VerifyOneCallBackSet(nameof(AnalyzeFileCallBack), callBack, analyzeSchema);
         if (callBack != null)
+        {
+            analyzeSchema ??= new AnalyzeSchema();
             analyzeSchema.CallBack = callBack;
+        }
 
         var uri = GetUri(_options, UriSegments.READ);
         var result = await PostAsync<Stream, AnalyzeSchema, AsyncResponse>(
@@ -170,7 +173,10 @@ public class Client(string? apiKey = null, IDeepgramClientOptions? deepgramClien
 
         VerifyOneCallBackSet(nameof(AnalyzeUrlCallBack), callBack, analyzeSchema);
         if (callBack != null)
+        {
+            analyzeSchema ??= new AnalyzeSchema();
             analyzeSchema.CallBack = callBack;
+        }
 
         var uri = GetUri(_options, UriSegments.READ);
         var result = await PostAsync<UrlSource, AnalyzeSchema, AsyncResponse>(
@@ -200,7 +206,10 @@ public class Client(string? apiKey = null, IDeepgramClientOptions? deepgramClien
 
         VerifyOneCallBackSet(nameof(AnalyzeTextCallBack), callBack, analyzeSchema);
         if (callBack != null)
+        {
+            analyzeSchema ??= new AnalyzeSchema();
             analyzeSchema.CallBack = callBack;
+        }
 
         var uri = GetUri(_options, UriSegments.READ);
         var result = await PostAsync<TextSource, AnalyzeSchema, AsyncResponse>(
@@ -232,14 +241,14 @@ public class Client(string? apiKey = null, IDeepgramClientOptions? deepgramClien
     {
         Log.Debug("VerifyOneCallBackSet", $"method: {method}");
 
-        if (analyzeSchema.CallBack == null && callBack == null)
+        if (analyzeSchema?.CallBack == null && callBack == null)
         {
             //check if no CallBack set in either callBack parameter or AnalyzeSchema
             var exStr = $"Either provide a CallBack url or set AnalyzeSchema.CallBack.  If no CallBack needed either {nameof(AnalyzeUrl)} or {nameof(AnalyzeFile)}";
             Log.Error("VerifyNoCallBack", $"Exception: {exStr}");
             throw new ArgumentException(exStr);
         }
-        else if (!string.IsNullOrEmpty(analyzeSchema.CallBack) && !string.IsNullOrEmpty(callBack))
+        else if (!string.IsNullOrEmpty(analyzeSchema?.CallBack) && !string.IsNullOrEmpty(callBack))
         {
             //check that only one CallBack is set in either callBack parameter or AnalyzeSchema
             var exStr = "CallBack should be set in either the CallBack parameter or AnalyzeSchema.CallBack not in both.";
