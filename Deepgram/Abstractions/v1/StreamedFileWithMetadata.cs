@@ -7,7 +7,7 @@ namespace Deepgram.Abstractions.v1;
 /// <summary>
 /// A response body that is still being received, with the metadata read from its headers.
 /// </summary>
-public sealed class StreamedFileWithMetadata : IDisposable
+internal sealed class StreamedFileWithMetadata : IDisposable
 {
     private readonly IDisposable _owner;
 

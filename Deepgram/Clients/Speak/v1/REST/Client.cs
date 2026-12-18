@@ -16,7 +16,7 @@ namespace Deepgram.Clients.Speak.v1.REST;
 /// <param name="apiKey">Required DeepgramApiKey</param>
 /// <param name="deepgramClientOptions"><see cref="DeepgramHttpClientOptions"/> for HttpClient Configuration</param>
 public class Client(string? apiKey = null, IDeepgramClientOptions? deepgramClientOptions = null, string? httpId = null)
-    : AbstractRestClient(apiKey, deepgramClientOptions, httpId), ISpeakRESTClient, ISpeakRESTAudioStreamClient
+    : AbstractRestClient(apiKey, deepgramClientOptions, httpId), ISpeakRESTAudioStreamClient
 {
     #region NoneCallBacks
     /// <summary>

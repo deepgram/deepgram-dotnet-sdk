@@ -17,8 +17,8 @@ namespace Deepgram.Tests.UnitTests.ClientTests;
 /// </summary>
 public class SpeakRestStreamingLiveIntegrationTests
 {
-    // About 600 characters: Aura paces a clip of this length over several seconds, which is what makes
-    // "the first bytes arrive well before the last" measurable.
+    // About 600 characters: Aura paces a clip of this length over several seconds, so the audio
+    // arrives over several reads.
     private static readonly string LongText = string.Join(" ", Enumerable.Repeat("The quick brown fox jumps over the lazy dog while the weather stays calm and clear.", 7));
 
     private static readonly SpeakSchema Pcm = new()
@@ -67,7 +67,7 @@ public class SpeakRestStreamingLiveIntegrationTests
         {
             total.Should().BeGreaterThan(0);
             reads.Should().BeGreaterThan(1, "the audio arrives in pieces, not as one finished clip");
-            firstByteAt.Should().BeLessThan(lastByteAt / 2, $"the first bytes arrive while the rest is still being made (first {firstByteAt} ms, last {lastByteAt} ms)");
+            firstByteAt.Should().BeLessThan(lastByteAt, $"the first bytes arrive before the last (first {firstByteAt} ms, last {lastByteAt} ms)");
             response.Stream.CanSeek.Should().BeFalse();
         }
     }

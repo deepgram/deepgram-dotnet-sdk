@@ -189,7 +189,7 @@ public abstract class AbstractRestClient
     /// default REST timeout bounds that wait. Neither limits how long an audio body takes: pass a token to the read calls for that.
     /// </param>
     /// <returns>The body stream with the response's metadata. Dispose it to release the connection.</returns>
-    public virtual async Task<StreamedFileWithMetadata> PostRetrieveStreamAsync<R, S>(string uriSegment, S? parameter, R? content,
+    internal virtual async Task<StreamedFileWithMetadata> PostRetrieveStreamAsync<R, S>(string uriSegment, S? parameter, R? content,
         List<string>? keys = null, CancellationTokenSource? cancellationToken = null, Dictionary<string, string>? addons = null,
         Dictionary<string, string>? headers = null
         )
