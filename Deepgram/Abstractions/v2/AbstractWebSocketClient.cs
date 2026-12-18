@@ -1445,6 +1445,15 @@ public abstract class AbstractWebSocketClient : IDisposable
         }
     }
 
+    /// <summary>
+    /// The wait after a close message for the server to close, in ms: the options'
+    /// CloseGracePeriod, or <paramref name="defaultMs"/> when it is not set.
+    /// </summary>
+    private protected int CloseGracePeriodMs(int defaultMs) =>
+        (_deepgramClientOptions as DeepgramWsClientOptions)?.CloseGracePeriod is { } period
+            ? (int)Math.Min(period.TotalMilliseconds, int.MaxValue)
+            : defaultMs;
+
     internal void EnqueueSendMessage(WebSocketMessage message)
     {
         try

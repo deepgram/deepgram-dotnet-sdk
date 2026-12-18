@@ -127,6 +127,27 @@ public class DeepgramWsClientOptions : IDeepgramClientOptions, IAuthenticationHe
         return AutoFlushSpeakDelta > 0;
     }
 
+    /// <summary>
+    /// How long a Flux STT or Flux TTS Stop() waits after its close message for the server to close
+    /// the connection, delivering the frames it sends meanwhile. Null keeps the client's default
+    /// (3 s). Zero closes the WebSocket right after the close message, so frames the server would
+    /// have sent after it are lost. Other clients ignore it.
+    /// </summary>
+    public TimeSpan? CloseGracePeriod
+    {
+        get => _closeGracePeriod;
+        set
+        {
+            if (value < TimeSpan.Zero)
+            {
+                throw new ArgumentOutOfRangeException(nameof(value), value, "CloseGracePeriod cannot be negative.");
+            }
+            _closeGracePeriod = value;
+        }
+    }
+
+    private TimeSpan? _closeGracePeriod;
+
     /*****************************/
     // OnPrem
     /*****************************/

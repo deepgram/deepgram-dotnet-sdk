@@ -467,13 +467,14 @@ public class Client : AbstractWebSocketClient, IFluxWarningClient
         // from its side. Give it a grace period instead of tearing the socket down immediately.
         try
         {
-            var deadline = Constants.DefaultCloseStreamGracePeriodMs;
+            var deadline = CloseGracePeriodMs(Constants.DefaultCloseStreamGracePeriodMs);
             // Watch this connection only: IsOpen turns false once the server closes it or a
             // teardown releases it (#390, #455).
             while (deadline > 0 && owned.IsOpen)
             {
-                await Task.Delay(50, token).ConfigureAwait(false);
-                deadline -= 50;
+                var step = Math.Min(50, deadline);
+                await Task.Delay(step, token).ConfigureAwait(false);
+                deadline -= step;
             }
             Log.Debug("SendClose", deadline > 0 ? "Server closed the connection" : "Grace period elapsed");
         }

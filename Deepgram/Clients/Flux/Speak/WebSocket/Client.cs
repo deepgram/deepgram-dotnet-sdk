@@ -578,13 +578,14 @@ public class Client : AbstractWebSocketClient, IFluxSpeakWebSocketClient
         // socket down immediately.
         try
         {
-            var deadline = Constants.DefaultCloseGracePeriodMs;
+            var deadline = CloseGracePeriodMs(Constants.DefaultCloseGracePeriodMs);
             // Watch this connection only: IsOpen turns false once the server closes it or a
             // teardown releases it (#390, #455).
             while (deadline > 0 && owned.IsOpen)
             {
-                await Task.Delay(50, token).ConfigureAwait(false);
-                deadline -= 50;
+                var step = Math.Min(50, deadline);
+                await Task.Delay(step, token).ConfigureAwait(false);
+                deadline -= step;
             }
             Log.Debug("SendClose", deadline > 0 ? "Server closed the connection" : "Grace period elapsed");
         }
