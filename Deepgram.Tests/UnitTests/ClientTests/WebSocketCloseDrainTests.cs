@@ -7,6 +7,7 @@ using Deepgram.Tests.Fakes;
 using NovaModels = Deepgram.Models.Listen.v2.WebSocket;
 using SttModels = Deepgram.Models.Flux.WebSocket;
 using TtsModels = Deepgram.Models.Flux.Speak.WebSocket;
+using AuraModels = Deepgram.Models.Speak.v2.WebSocket;
 
 namespace Deepgram.Tests.UnitTests.ClientTests;
 
@@ -95,5 +96,20 @@ public class WebSocketCloseDrainTests
         (await inner!.WaitAsync(Timeout)).Should().BeTrue();
 
         server.DataFrames.Count(f => f.IsText && f.Text.Contains("CloseStream")).Should().Be(1);
+    }
+
+    // Aura streaming waits 100 ms after Close.
+    [Test]
+    public async Task Aura_Stop_Should_Deliver_The_Flushed_Sent_After_Close()
+    {
+        using var server = DrainingServer("Close", TimeSpan.FromMilliseconds(10), """{"type":"Flushed","sequence_id":1}""");
+        var client = ClientFactory.CreateSpeakWebSocketClient(options: new DeepgramWsClientOptions(baseAddress: server.Endpoint, onPrem: true));
+        var flushed = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        await client.Subscribe(new EventHandler<AuraModels.FlushedResponse>((_, _) => flushed.TrySetResult(true)));
+
+        (await client.Connect(new AuraModels.SpeakSchema())).Should().BeTrue();
+        (await client.Stop().WaitAsync(Timeout)).Should().BeTrue();
+
+        flushed.Task.IsCompleted.Should().BeTrue("Flushed arrived inside Stop()'s wait");
     }
 }
