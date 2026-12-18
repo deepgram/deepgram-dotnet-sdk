@@ -1686,12 +1686,18 @@ public abstract class AbstractWebSocketClient : IDisposable
     }
 
     /// <summary>
+    /// True for a client whose Stop() waits for the server's final frames after its close
+    /// message, so frames on a stopping connection are still delivered.
+    /// </summary>
+    private protected virtual bool DeliversFramesWhileStopping => false;
+
+    /// <summary>
     /// Dispatches a frame received on one connection. A frame already read when that connection
     /// stops must not update state or raise events for a newer connection.
     /// </summary>
     internal virtual void ProcessDataReceived(ConnectionState owned, WebSocketReceiveResult result, MemoryStream ms)
     {
-        if (!ReferenceEquals(CurrentConnection, owned) || owned.IsStopping || owned.IsReleased)
+        if (!ReferenceEquals(CurrentConnection, owned) || (owned.IsStopping && !DeliversFramesWhileStopping) || owned.IsReleased)
         {
             Log.Debug("ProcessDataReceived", "Dropping a frame from a stale connection.");
             return;
