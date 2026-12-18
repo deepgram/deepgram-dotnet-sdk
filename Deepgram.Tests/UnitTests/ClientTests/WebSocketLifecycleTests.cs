@@ -551,6 +551,64 @@ public class WebSocketLifecycleTests
         await client.Stop();
     }
 
+    /// <summary>A client whose first binary send fails, as a write on a broken socket does.</summary>
+    private sealed class FailingSendClient : AbstractWebSocketClient
+    {
+        private int _failuresLeft = 1;
+
+        public FailingSendClient(string apiKey)
+            : base(apiKey, new DeepgramWsClientOptions(apiKey) { KeepAlive = false }) { }
+
+        public override Task SendClose(bool nullByte = false, CancellationTokenSource? _cancellationToken = null) =>
+            Task.CompletedTask;
+
+        internal override Task SendOnConnection(ConnectionState owned, ArraySegment<byte> data, WebSocketMessageType messageType, CancellationToken token, bool allowStopping = false)
+        {
+            if (messageType == WebSocketMessageType.Binary && Interlocked.Exchange(ref _failuresLeft, 0) == 1)
+            {
+                throw new WebSocketException("Simulated send failure");
+            }
+            return base.SendOnConnection(owned, data, messageType, token, allowStopping);
+        }
+    }
+
+    [Test]
+    public async Task A_Failed_Send_Should_Close_The_Connection()
+    {
+        using var server = new LoopbackWebSocketServer();
+        using var client = new FailingSendClient(NewApiKey());
+        var closed = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        await client.Subscribe(new EventHandler<Common.CloseResponse>((_, _) => closed.TrySetResult(true)));
+
+        (await client.Connect(server.Endpoint)).Should().BeTrue();
+        client.SendBinary(new byte[] { 1, 2, 3 });
+
+        await closed.Task.WaitAsync(GateTimeout);
+        client.IsConnected().Should().BeFalse();
+    }
+
+    [Test]
+    public async Task Connect_From_A_Close_Handler_After_A_Failed_Send_Should_Open_A_New_Connection()
+    {
+        using var server = new LoopbackWebSocketServer();
+        using var client = new FailingSendClient(NewApiKey());
+        var reconnect = new TaskCompletionSource<Task<bool>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        await client.Subscribe(new EventHandler<Common.CloseResponse>((_, _) => reconnect.TrySetResult(client.Connect(server.Endpoint))));
+
+        (await client.Connect(server.Endpoint)).Should().BeTrue();
+        client.SendBinary(new byte[] { 1, 2, 3 });
+
+        var reconnected = await (await reconnect.Task.WaitAsync(GateTimeout)).WaitAsync(GateTimeout);
+        using (new AssertionScope())
+        {
+            reconnected.Should().BeTrue();
+            client.IsConnected().Should().BeTrue();
+            server.AcceptedConnections.Should().Be(2);
+        }
+
+        await client.Stop();
+    }
+
     /// <summary>A client whose SendClose() runs the test's script.</summary>
     private sealed class ScriptedCloseClient : AbstractWebSocketClient
     {

@@ -1523,6 +1523,13 @@ public abstract class AbstractWebSocketClient : IDisposable
             Log.Error("ProcessSendQueue", $"{ex.GetType()} thrown {ex.Message}");
             Log.Verbose("ProcessSendQueue", $"Exception: {ex}");
             Log.Verbose("AbstractWebSocketClient.ProcessSendQueue", "LEAVE");
+
+            // A failed write ends the connection, as a failed read does. Not awaited: a Close
+            // handler that reconnects waits for this sender to finish.
+            if (!owned.IsReleased)
+            {
+                _ = Task.Run(() => TearDownDroppedConnection(owned));
+            }
         }
         finally
         {
@@ -1619,11 +1626,11 @@ public abstract class AbstractWebSocketClient : IDisposable
     }
 
     /// <summary>
-    /// Stops a connection whose socket dropped, from the receive loop. Nothing awaits the receive
-    /// loop, and StopConnection always releases the connection (and raises Close) before it
-    /// rethrows, so a failure here only needs to be logged.
+    /// Stops a connection whose socket dropped or failed a write. Nothing awaits it, and
+    /// StopConnection always releases the connection (and raises Close) before it rethrows, so a
+    /// failure here only needs to be logged.
     /// </summary>
-    [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "Runs on the fire-and-forget receive task; nothing observes its exceptions.")]
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "Runs on a fire-and-forget task; nothing observes its exceptions.")]
     private async Task TearDownDroppedConnection(ConnectionState owned)
     {
         try
