@@ -441,6 +441,9 @@ public class Client : AbstractWebSocketClient, IListenConfigureClient
         return SendClose(owned, nullByte, _cancellationToken);
     }
 
+    // Stop() waits briefly after CloseStream for the final transcript; it must reach subscribers.
+    private protected override bool DeliversFramesWhileStopping => true;
+
     /// <summary>
     /// Sends the close message on one connection's socket only, never on a newer connection (#455).
     /// </summary>
@@ -458,6 +461,13 @@ public class Client : AbstractWebSocketClient, IListenConfigureClient
             // send a close to Deepgram
             var token = _cancellationToken?.Token ?? owned.Token;
             await SendOnConnection(owned, new ArraySegment<byte>(new byte[1] { 0 }), WebSocketMessageType.Binary, token, allowStopping: true).ConfigureAwait(false);
+            return;
+        }
+
+        // A handler that calls Stop() during Stop() must not send it twice.
+        if (!owned.TryMarkCloseMessageSent())
+        {
+            Log.Debug("SendClose", "CloseStream already sent for this connection. Skipping...");
             return;
         }
 

@@ -536,6 +536,9 @@ public class Client : AbstractWebSocketClient, IFluxSpeakWebSocketClient
         return SendClose(owned, nullByte, _cancellationToken);
     }
 
+    // Stop() waits for the final results after the close message; they must reach subscribers.
+    private protected override bool DeliversFramesWhileStopping => true;
+
     /// <summary>
     /// SendClose() for one connection. Stop() passes the connection it snapshotted on entry, so
     /// the Close message and the grace-period wait never reach a newer connection (#455).
@@ -615,6 +618,7 @@ public class Client : AbstractWebSocketClient, IFluxSpeakWebSocketClient
     /// or the disconnect timeout (5 s), whichever comes first. If that runs out, it logs a Warning
     /// and returns true while the Close handler may still be running, so Stop() followed by
     /// Connect() can raise the new connection's Open before the old Close handler has finished.
+    /// Handlers for the remaining audio and SessionMetadata the server sends after the close message run before Stop() returns.
     /// </remarks>
     /// <returns>The task object representing the asynchronous operation.</returns>
     public new async Task<bool> Stop(CancellationTokenSource? cancelToken = null, bool nullByte = false)
