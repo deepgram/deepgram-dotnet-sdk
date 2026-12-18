@@ -823,8 +823,10 @@ public class Client : AbstractWebSocketClient, IAgentProtocolClient
     }
     /// <summary>
     /// Ends the session with the WebSocket close handshake: the Agent API has no close message and
-    /// rejects one. The server's reply ends the connection and raises Close. With nullByte, sends a
-    /// single zero byte instead.
+    /// rejects one. Close is raised when the server answers the handshake, not when this returns.
+    /// After this returns the client sends nothing more on the connection: later sends are dropped
+    /// without an error. With nullByte, sends a single zero byte instead and does not end the
+    /// session; that option is kept for compatibility and the Agent API has no use for it.
     /// </summary>
     public override async Task SendClose(bool nullByte = false, CancellationTokenSource? _cancellationToken = null)
     {
@@ -860,6 +862,11 @@ public class Client : AbstractWebSocketClient, IAgentProtocolClient
         catch (ObjectDisposedException) when (owned.IsReleased)
         {
             Log.Debug("SendClose", "The connection was released. Skipping...");
+        }
+        catch (OperationCanceledException) when (owned.IsReleased)
+        {
+            // A concurrent Stop() or Dispose() released the connection while this waited or sent.
+            Log.Debug("SendClose", "The connection was released while closing. Skipping...");
         }
     }
 
