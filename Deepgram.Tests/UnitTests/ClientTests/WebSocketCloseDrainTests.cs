@@ -4,25 +4,29 @@
 
 using Deepgram.Models.Authenticate.v1;
 using Deepgram.Tests.Fakes;
+using NovaModels = Deepgram.Models.Listen.v2.WebSocket;
 using SttModels = Deepgram.Models.Flux.WebSocket;
 using TtsModels = Deepgram.Models.Flux.Speak.WebSocket;
 
 namespace Deepgram.Tests.UnitTests.ClientTests;
 
-// Stop() waits for the server to close so the last results arrive. They must reach subscribers.
-public class FluxCloseDrainTests
+// Stop() waits after its close message so the last results arrive. They must reach subscribers.
+public class WebSocketCloseDrainTests
 {
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(5);
 
-    // Answers the close message with the given frames, then closes, as Flux STT and Flux TTS do.
+    // Answers the close message with the given frames, then closes.
     private static LoopbackWebSocketServer DrainingServer(string closeType, params string[] finalFrames) =>
+        DrainingServer(closeType, TimeSpan.FromMilliseconds(50), finalFrames);
+
+    private static LoopbackWebSocketServer DrainingServer(string closeType, TimeSpan delay, params string[] finalFrames) =>
         new(async connection =>
         {
             while (true)
             {
                 var frame = await connection.ReadFrameAsync();
                 if (!frame.IsText || !frame.Text.Contains($"\"{closeType}\"")) continue;
-                await Task.Delay(50);
+                await Task.Delay(delay);
                 foreach (var final in finalFrames) await connection.SendTextAsync(final);
                 await connection.SendCloseAsync();
                 return;
@@ -58,5 +62,22 @@ public class FluxCloseDrainTests
         (await client.Stop().WaitAsync(Timeout)).Should().BeTrue();
 
         metadata.Task.IsCompleted.Should().BeTrue("SessionMetadata arrived before the server closed");
+    }
+
+    // Nova streaming waits 100 ms after CloseStream for the final transcript.
+    [Test]
+    public async Task Nova_Stop_Should_Deliver_The_Final_Results_Sent_After_CloseStream()
+    {
+        using var server = DrainingServer("CloseStream", TimeSpan.FromMilliseconds(10),
+            """{"type":"Results","channel_index":[0,1],"duration":1.0,"start":0.0,"is_final":true,"speech_final":true,"channel":{"alternatives":[{"transcript":"last words","confidence":0.9,"words":[]}]}}""");
+        var client = ClientFactory.CreateListenWebSocketClient(options: new DeepgramWsClientOptions(baseAddress: server.Endpoint, onPrem: true));
+        var final = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        await client.Subscribe(new EventHandler<NovaModels.ResultResponse>((_, e) => final.TrySetResult(e.Channel?.Alternatives?[0].Transcript)));
+
+        (await client.Connect(new NovaModels.LiveSchema())).Should().BeTrue();
+        (await client.Stop().WaitAsync(Timeout)).Should().BeTrue();
+
+        final.Task.IsCompleted.Should().BeTrue("the final Results arrived inside Stop()'s wait");
+        (await final.Task).Should().Be("last words");
     }
 }

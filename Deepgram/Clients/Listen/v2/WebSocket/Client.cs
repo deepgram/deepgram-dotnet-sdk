@@ -441,6 +441,9 @@ public class Client : AbstractWebSocketClient, IListenConfigureClient
         return SendClose(owned, nullByte, _cancellationToken);
     }
 
+    // Stop() waits briefly after CloseStream for the final transcript; it must reach subscribers.
+    private protected override bool DeliversFramesWhileStopping => true;
+
     /// <summary>
     /// Sends the close message on one connection's socket only, never on a newer connection (#455).
     /// </summary>
