@@ -28,6 +28,7 @@
 	
 	<ItemGroup>
 		<ProjectReference Include="..\Deepgram\Deepgram.csproj" />
+		<ProjectReference Include="..\Deepgram.Microphone\Deepgram.Microphone.csproj" />
 	</ItemGroup>
 	<ItemGroup>
 		<None Include="Fixtures\**\*" CopyToOutputDirectory="PreserveNewest" />
