@@ -206,8 +206,9 @@ public interface IAgentWebSocketClient
     public Task SendInjectUserMessage(InjectUserMessageSchema injectUserMessageSchema);
 
     /// <summary>
-    /// Sends nothing: the Agent API has no close message and rejects one. Stop() closes the
-    /// WebSocket. With nullByte, sends a single zero byte.
+    /// Ends the session with the WebSocket close handshake: the Agent API has no close message and
+    /// rejects one. The server's reply ends the connection and raises Close. With nullByte, sends a
+    /// single zero byte instead.
     /// </summary>
     public Task SendClose(bool nullByte = false, CancellationTokenSource? _cancellationToken = null);
 

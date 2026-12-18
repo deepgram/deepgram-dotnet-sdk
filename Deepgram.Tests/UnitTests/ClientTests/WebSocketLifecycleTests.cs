@@ -1038,8 +1038,33 @@ public class WebSocketLifecycleTests
         await closed.Task.WaitAsync(GateTimeout);
         await connection.Closed.WaitAsync(GateTimeout);
 
-        // The Agent API rejects {"type":"Close"} (#533).
-        server.DataFrames.Should().NotContain(f => f.IsText && f.Text.Contains("\"Close\""));
+        // Only Settings: the Agent API rejects {"type":"Close"} (#533).
+        server.DataFrames.Should().ContainSingle().Which.Text.Should().Contain("\"Settings\"");
+    }
+
+    [Test]
+    public async Task AgentClient_SendClose_Should_End_The_Session_Without_A_Close_Message()
+    {
+        using var server = new LoopbackWebSocketServer(async connection =>
+        {
+            await connection.CloseFrameReceived;
+            await connection.SendCloseAsync();
+        });
+        var apiKey = NewApiKey();
+        var options = new DeepgramWsClientOptions(apiKey, server.Endpoint, keepAlive: false, onPrem: true);
+        using var client = new Deepgram.Clients.Agent.v2.WebSocket.Client(apiKey, options);
+        var closed = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        await client.Subscribe(new EventHandler<AgentModels.CloseResponse>((_, _) => closed.TrySetResult(true)));
+
+        (await client.Connect(new AgentModels.SettingsSchema())).Should().BeTrue();
+        await client.SendClose();
+        await closed.Task.WaitAsync(GateTimeout);
+
+        using (new AssertionScope())
+        {
+            client.IsConnected().Should().BeFalse();
+            server.DataFrames.Should().ContainSingle().Which.Text.Should().Contain("\"Settings\"");
+        }
     }
 
     [Test]

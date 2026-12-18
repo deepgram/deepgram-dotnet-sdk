@@ -83,6 +83,7 @@ The following extension methods work with both `IAgentWebSocketClient` and
 SDK flushes queued audio before sending the control frame. The extension throws
 `NotSupportedException` for an `IAgentWebSocketClient` implementation that does not also
 implement `IAgentProtocolClient`.
+`SendClose()` ends the session with the WebSocket close handshake; the Agent API has no close message.
 
 ## Main schema types
 

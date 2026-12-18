@@ -822,18 +822,45 @@ public class Client : AbstractWebSocketClient, IAgentProtocolClient
         await SendMessageImmediately(owned, Encoding.UTF8.GetBytes(new AgentForceEndTurnSchema().ToString())).ConfigureAwait(false);
     }
     /// <summary>
-    /// Sends nothing: the Agent API has no close message and rejects one. Stop() closes the
-    /// WebSocket. With nullByte, sends a single zero byte.
+    /// Ends the session with the WebSocket close handshake: the Agent API has no close message and
+    /// rejects one. The server's reply ends the connection and raises Close. With nullByte, sends a
+    /// single zero byte instead.
     /// </summary>
-    public override Task SendClose(bool nullByte = false, CancellationTokenSource? _cancellationToken = null)
+    public override async Task SendClose(bool nullByte = false, CancellationTokenSource? _cancellationToken = null)
     {
         var owned = CurrentConnection;
         if (owned == null)
         {
             Log.Warning("SendClose", "ClientWebSocket is null or not connected. Skipping...");
-            return Task.CompletedTask;
+            return;
         }
-        return SendClose(owned, nullByte, _cancellationToken);
+        if (nullByte)
+        {
+            await SendClose(owned, nullByte, _cancellationToken).ConfigureAwait(false);
+            return;
+        }
+
+        var token = _cancellationToken?.Token ?? owned.Token;
+        try
+        {
+            await _mutexSend.WaitAsync(token).ConfigureAwait(false);
+            try
+            {
+                if (!owned.IsReleased && !owned.IsStopping && owned.Socket.State == WebSocketState.Open)
+                {
+                    Log.Debug("SendClose", "Closing the WebSocket...");
+                    await owned.Socket.CloseOutputAsync(WebSocketCloseStatus.NormalClosure, string.Empty, token).ConfigureAwait(false);
+                }
+            }
+            finally
+            {
+                _mutexSend.Release();
+            }
+        }
+        catch (ObjectDisposedException) when (owned.IsReleased)
+        {
+            Log.Debug("SendClose", "The connection was released. Skipping...");
+        }
     }
 
     /// <summary>
@@ -850,7 +877,6 @@ public class Client : AbstractWebSocketClient, IAgentProtocolClient
         if (nullByte)
         {
             Log.Debug("SendClose", "Sending a null byte...");
-            // send a close to Deepgram
             var token = _cancellationToken?.Token ?? owned.Token;
             await SendOnConnection(owned, new ArraySegment<byte>(new byte[1] { 0 }), WebSocketMessageType.Binary, token, allowStopping: true).ConfigureAwait(false);
             return;

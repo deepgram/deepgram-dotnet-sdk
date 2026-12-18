@@ -1935,7 +1935,7 @@ public abstract class AbstractWebSocketClient : IDisposable
             var wasOpen = owned.IsOpened && owned.IsOpen;
             if (wasOpen)
             {
-                Log.Debug("Stop", "Sending Close message...");
+                Log.Debug("Stop", "Calling SendClose...");
                 await SendClose(owned, nullByte, cancelToken).ConfigureAwait(false);
             }
 
