@@ -80,4 +80,20 @@ public class WebSocketCloseDrainTests
         final.Task.IsCompleted.Should().BeTrue("the final Results arrived inside Stop()'s wait");
         (await final.Task).Should().Be("last words");
     }
+    [Test]
+    public async Task Nova_Stop_From_A_Handler_During_Stop_Should_Send_CloseStream_Once()
+    {
+        using var server = DrainingServer("CloseStream", TimeSpan.FromMilliseconds(10),
+            """{"type":"Results","channel_index":[0,1],"duration":1.0,"start":0.0,"is_final":true,"speech_final":true,"channel":{"alternatives":[{"transcript":"last words","confidence":0.9,"words":[]}]}}""");
+        var client = ClientFactory.CreateListenWebSocketClient(options: new DeepgramWsClientOptions(baseAddress: server.Endpoint, onPrem: true));
+        Task<bool>? inner = null;
+        await client.Subscribe(new EventHandler<NovaModels.ResultResponse>((_, _) => inner = client.Stop()));
+
+        (await client.Connect(new NovaModels.LiveSchema())).Should().BeTrue();
+        (await client.Stop().WaitAsync(Timeout)).Should().BeTrue();
+        inner.Should().NotBeNull();
+        (await inner!.WaitAsync(Timeout)).Should().BeTrue();
+
+        server.DataFrames.Count(f => f.IsText && f.Text.Contains("CloseStream")).Should().Be(1);
+    }
 }

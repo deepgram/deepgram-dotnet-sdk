@@ -464,6 +464,13 @@ public class Client : AbstractWebSocketClient, IListenConfigureClient
             return;
         }
 
+        // A handler that calls Stop() during Stop() must not send it twice.
+        if (!owned.TryMarkCloseMessageSent())
+        {
+            Log.Debug("SendClose", "CloseStream already sent for this connection. Skipping...");
+            return;
+        }
+
         ControlMessage message = new ControlMessage(Constants.CloseStream);
         byte[] data = Encoding.ASCII.GetBytes(message.ToString());
         // The caller's token bounds the send, so Stop(token) keeps its timeout.
