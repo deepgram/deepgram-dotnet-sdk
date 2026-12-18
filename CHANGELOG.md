@@ -1,5 +1,12 @@
 # Changelog
 
+## [7.10.0](https://github.com/deepgram/deepgram-dotnet-sdk/compare/7.9.0...7.10.0) (2026-12-18)
+
+
+### Features
+
+* **speak:** add ToAudioStream to read Speak REST audio as it arrives ([60a2228](https://github.com/deepgram/deepgram-dotnet-sdk/commit/60a222872073572509dcecff519c11d843a2aae6))
+
 ## [7.9.0](https://github.com/deepgram/deepgram-dotnet-sdk/compare/7.8.0...7.9.0) (2026-12-17)
 
 
