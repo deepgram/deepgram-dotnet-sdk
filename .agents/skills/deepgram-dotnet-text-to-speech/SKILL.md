@@ -52,6 +52,8 @@ Console.WriteLine(response);
 
 If you want the bytes in memory, call `ToStream(...)` and read `response.Stream`.
 
+To play audio while it is still being made, create the client with `ClientFactory.CreateSpeakRESTAudioStreamClient()` and call `ToAudioStream(...)`. Read `response.Stream` as it arrives and dispose the response when done. The stream is not seekable.
+
 ## Quick start — WebSocket
 
 ```csharp
@@ -111,7 +113,7 @@ Streaming controls: `SpeakWithText`, `Flush`, `Clear`, `Close`, `SendMessageImme
 ## Gotchas
 
 1. **Methods are `ToStream` / `ToFile`, not `GenerateAsync`.** Use the actual .NET names.
-2. **REST returns audio metadata plus a `MemoryStream`.** `ToFile` writes the file for you and then clears `response.Stream`.
+2. **REST returns audio metadata plus a `MemoryStream`.** `ToFile` writes the file for you and then clears `response.Stream`. `ToAudioStream` (on `CreateSpeakRESTAudioStreamClient`) returns the live network stream instead, which is not seekable.
 3. **WebSocket output arrives as `AudioResponse.Stream`.** You must write or play the bytes yourself.
 4. **Flush matters.** If you never call `Flush()`, you may wait indefinitely for the buffered text to synthesize.
 5. **Autoflush is configurable.** `DeepgramWsClientOptions.AutoFlushSpeakDelta` can flush automatically for token-by-token input.

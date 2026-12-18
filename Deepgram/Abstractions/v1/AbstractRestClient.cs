@@ -45,7 +45,8 @@ public abstract class AbstractRestClient
     /// <summary>
     /// Re-applies the current credentials (SetApiKey/SetAccessToken may have changed them) and sends the request
     /// </summary>
-    private Task<HttpResponseMessage> SendWithCurrentAuthAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    private Task<HttpResponseMessage> SendWithCurrentAuthAsync(HttpRequestMessage request, CancellationToken cancellationToken,
+        HttpCompletionOption completionOption = HttpCompletionOption.ResponseContentRead)
     {
         if (request.Headers.Authorization == null && _httpClient.DefaultRequestHeaders.Authorization == null)
         {
@@ -55,7 +56,7 @@ public abstract class AbstractRestClient
                 request.Headers.Authorization = auth;
             }
         }
-        return _httpClient.SendAsync(request, cancellationToken);
+        return _httpClient.SendAsync(request, completionOption, cancellationToken);
     }
 
     /// <summary>
@@ -174,6 +175,153 @@ public abstract class AbstractRestClient
             Log.Verbose("AbstractRestClient.GetAsync<S, T>", "LEAVE");
             throw;
         }
+    }
+
+    /// <summary>
+    /// Post a request and return the response body as a stream, without waiting for it to finish
+    /// </summary>
+    /// <param name="uriSegment">Uri for the api including the query parameters</param>
+    /// <param name="parameter">Query parameters</param>
+    /// <param name="content">Request body</param>
+    /// <param name="keys">Names of the response headers to copy into the metadata</param>
+    /// <param name="cancellationToken">
+    /// Bounds the wait for the response headers, and the error body when the status is not a success. When null, the
+    /// default REST timeout bounds that wait. Neither limits how long an audio body takes: pass a token to the read calls for that.
+    /// </param>
+    /// <returns>The body stream with the response's metadata. Dispose it to release the connection.</returns>
+    internal virtual async Task<StreamedFileWithMetadata> PostRetrieveStreamAsync<R, S>(string uriSegment, S? parameter, R? content,
+        List<string>? keys = null, CancellationTokenSource? cancellationToken = null, Dictionary<string, string>? addons = null,
+        Dictionary<string, string>? headers = null
+        )
+    {
+        Log.Verbose("AbstractRestClient.PostRetrieveStreamAsync<R, S>", "ENTER");
+        Log.Debug("PostRetrieveStreamAsync<R, S>", $"uriSegment: {uriSegment}");
+
+        HttpRequestMessage? request = null;
+        HttpResponseMessage? response = null;
+        CancellationTokenSource? headerTimeout = null;
+        try
+        {
+            // a caller's token is used as given; otherwise the default timeout bounds the wait for headers only
+            CancellationToken token;
+            if (cancellationToken == null)
+            {
+                Log.Information("PostRetrieveStreamAsync<R, S>", $"Using default timeout for the response headers: {Constants.DefaultRESTTimeout}");
+                headerTimeout = new CancellationTokenSource();
+                headerTimeout.CancelAfter(Constants.DefaultRESTTimeout);
+                token = headerTimeout.Token;
+            }
+            else
+            {
+                token = cancellationToken.Token;
+            }
+
+            request = new HttpRequestMessage(HttpMethod.Post, QueryParameterUtil.FormatURL(uriSegment, parameter, addons))
+            {
+                Content = HttpRequestUtil.CreatePayload(content)
+            };
+            AddHeaders("PostRetrieveStreamAsync<R, S>", request, headers);
+
+            Log.Verbose("PostRetrieveStreamAsync<R, S>", "Calling _httpClient.SendAsync...");
+            response = await SendWithCurrentAuthAsync(request, token, HttpCompletionOption.ResponseHeadersRead).ConfigureAwait(false);
+
+            if (!response.IsSuccessStatusCode)
+            {
+                var errorBody = await ReadBodyWithinAsync(response, token).ConfigureAwait(false);
+                await ThrowException("PostRetrieveStreamAsync<R, S>", response, errorBody).ConfigureAwait(false);
+            }
+
+            var metadata = ReadResponseMetadata(response, keys);
+            var body = await response.Content.ReadAsStreamAsync().ConfigureAwait(false);
+
+            Log.Verbose("PostRetrieveStreamAsync<R, S>", "Succeeded");
+            Log.Verbose("AbstractRestClient.PostRetrieveStreamAsync<R, S>", "LEAVE");
+
+            var result = new StreamedFileWithMetadata(body, metadata, response);
+            // the stream now owns the response
+            response = null;
+            return result;
+        }
+        catch (OperationCanceledException ex)
+        {
+            Log.Information("PostRetrieveStreamAsync<R, S>", "Task was cancelled.");
+            Log.Verbose("PostRetrieveStreamAsync<R, S>", $"Connect cancelled. Info: {ex}");
+            Log.Verbose("AbstractRestClient.PostRetrieveStreamAsync<R, S>", "LEAVE");
+            throw;
+        }
+        catch (Exception ex)
+        {
+            LogException("PostRetrieveStreamAsync<R, S>", ex);
+            Log.Verbose("AbstractRestClient.PostRetrieveStreamAsync<R, S>", "LEAVE");
+            throw;
+        }
+        finally
+        {
+            headerTimeout?.Dispose();
+            request?.Dispose();
+            response?.Dispose();
+        }
+    }
+
+    /// <summary>
+    /// Reads a response body as text, giving up when the token fires so a server that stalls after its headers cannot hang the caller
+    /// </summary>
+    private static async Task<string> ReadBodyWithinAsync(HttpResponseMessage response, CancellationToken token)
+    {
+#if NETSTANDARD2_0
+        // this target has no token overload, so disposing the response is what interrupts the read
+        using (token.Register(() => response.Dispose()))
+        {
+            try
+            {
+                return await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+            }
+            catch (Exception ex) when (token.IsCancellationRequested && !(ex is OperationCanceledException))
+            {
+                throw new OperationCanceledException(token);
+            }
+        }
+#else
+        return await response.Content.ReadAsStringAsync(token).ConfigureAwait(false);
+#endif
+    }
+
+    /// <summary>
+    /// Copies the named Deepgram response headers, and the content type when asked for
+    /// </summary>
+    private static Dictionary<string, string> ReadResponseMetadata(HttpResponseMessage response, List<string>? keys)
+    {
+        var result = new Dictionary<string, string>();
+        if (keys == null)
+        {
+            return result;
+        }
+
+        foreach (var header in response.Headers)
+        {
+            var key = header.Key.ToLowerInvariant();
+            var value = header.Value.FirstOrDefault() ?? "";
+
+            if (key.StartsWith("x-dg-") && keys.Contains(key.Substring(5)))
+            {
+                result[key.Substring(5)] = value;
+            }
+            else if (key.StartsWith("dg-") && keys.Contains(key.Substring(3)))
+            {
+                result[key.Substring(3)] = value;
+            }
+            else if (keys.Contains(key))
+            {
+                result[key] = value;
+            }
+        }
+
+        if (keys.Contains("content-type"))
+        {
+            result["content-type"] = response.Content.Headers.ContentType?.MediaType ?? "";
+        }
+
+        return result;
     }
 
     /// <summary>

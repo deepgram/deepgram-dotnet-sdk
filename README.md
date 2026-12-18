@@ -1137,6 +1137,36 @@ var response = await speakClient.ToFile(
 Console.WriteLine($"Audio saved to: output.wav");
 ```
 
+`ToStream` and `ToFile` return once the whole clip has arrived. To start playing audio while the server is still making it, create the client with `CreateSpeakRESTAudioStreamClient` and call `ToAudioStream`. It returns as soon as the response starts, and its `Stream` reads straight from the HTTP response, so a read waits until the server sends more audio.
+
+```csharp
+var audioClient = ClientFactory.CreateSpeakRESTAudioStreamClient();
+
+using var audio = await audioClient.ToAudioStream(
+    new Deepgram.Models.Speak.v1.REST.TextSource("Hello world!"),
+    new SpeakSchema() { Model = "aura-2-thalia-en", Encoding = "linear16", SampleRate = "16000", Container = "none" });
+
+var buffer = new byte[16 * 1024];
+int read;
+// Pass a token to ReadAsync to give up if the audio stalls
+using var stalled = new CancellationTokenSource();
+while (true)
+{
+    stalled.CancelAfter(TimeSpan.FromSeconds(10));
+    read = await audio.Stream.ReadAsync(buffer, 0, buffer.Length, stalled.Token);
+    if (read == 0) break;
+    // hand buffer[0..read] to your audio player
+}
+```
+
+Things to know before you choose it over `ToStream`:
+
+- The `Stream` is not seekable and has no `Length`, so you cannot rewind it. Dispose the response when you are done to release the connection.
+- The `CancellationTokenSource` you pass to `ToAudioStream` bounds only the wait for the response to start (30 seconds when you pass none). It does not limit how long the audio takes to arrive. Pass a token to `ReadAsync`, as above, to give up on a stall.
+- A request that gets a 5xx or 408 status is retried before the response starts, and so is a 429 on `net8.0` and later (not on `netstandard2.0`). The first audio can arrive later than a single attempt would take.
+- `linear16` with `Container = "none"` is raw samples, so you can hand each read straight to a player.
+- `ToAudioStream` is on its own interface, `ISpeakRESTAudioStreamClient`, which extends `ISpeakRESTClient`. Code that uses `CreateSpeakRESTClient` is unchanged. Flux TTS REST (`CreateFluxSpeakRESTClient`) does not have `ToAudioStream` yet.
+
 [See our API reference for more info](https://developers.deepgram.com/reference/text-to-speech-api/speak).
 
 [See the Example for more info](./examples/text-to-speech/rest/).
