@@ -618,6 +618,7 @@ public class Client : AbstractWebSocketClient, IFluxSpeakWebSocketClient
     /// or the disconnect timeout (5 s), whichever comes first. If that runs out, it logs a Warning
     /// and returns true while the Close handler may still be running, so Stop() followed by
     /// Connect() can raise the new connection's Open before the old Close handler has finished.
+    /// Handlers for the remaining audio and SessionMetadata the server sends after the close message run before Stop() returns.
     /// </remarks>
     /// <returns>The task object representing the asynchronous operation.</returns>
     public new async Task<bool> Stop(CancellationTokenSource? cancelToken = null, bool nullByte = false)

@@ -54,6 +54,7 @@ public interface IFluxWebSocketClient
     /// or the disconnect timeout (5 s), whichever comes first. If that runs out, it logs a Warning
     /// and returns true while the Close handler may still be running, so Stop() followed by
     /// Connect() can raise the new connection's Open before the old Close handler has finished.
+    /// Handlers for the final turn the server sends after the close message run before Stop() returns.
     /// </remarks>
     public Task<bool> Stop(CancellationTokenSource? cancelToken = null, bool nullByte = false);
     #endregion
